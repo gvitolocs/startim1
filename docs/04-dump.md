@@ -38,6 +38,25 @@ not exposed by the apps kernel's `msm_nand` path. They would need LK-side or mod
 `splash`, `misc`, `kpanic`, `FOTA` stay on the handset/`nezopt` (`~/Projects/Lucina/startim/dumps/`) because of
 GitHub's 100 MB file limit and because `userdata` is private.
 
+## Re-verification (2026-12-04)
+
+A second copy of the SD dump was pulled to the host (21 files, 563,085,717 B) with a host-side `SHA256SUMS`
+covering all 18 partition files. `sha256sum -c` passes on every line: 10 partition files are non-empty and match
+the live `/proc/mtd` sizes, and the other **8 are zero bytes** — the same boot/modem partitions that read as 0
+from Linux. `boot.bin` and `recovery.bin` compare byte-for-byte against the earlier host dumps and against the
+hashes above.
+
+Two things this is **not**:
+
+* Not a full verified backup. 8 of 18 partitions were never read, and `APPSBL` — which contains LK itself, and
+  would settle the recovery signature question — is the biggest gap.
+* The on-SD `MANIFEST.txt` is not a success manifest. It stops at `userdata` and omits `recovery`, `flex`,
+  `splash`, `misc` and `kpanic` even though those files are present, and it writes `DONE` regardless of outcome.
+  Never treat `DONE` as verification.
+
+`md5sum` on the device returns permission denied for `shell`, so there is no device-side cryptographic
+comparison: the two host copies plus the committed hashes are the whole chain.
+
 ## Sanity checks that were run
 
 * `boot.bin`/`recovery.bin` start with `ANDROID!`; header parses (page 2048, kernel 0x35f3a4 @0x208000,

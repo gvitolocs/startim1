@@ -7,8 +7,11 @@ built 2013-06-08), NAND page 2048 / OOB 64 / erase 131072, 18 MTD partitions.
 This repo is the full record of what was tried, what worked, the tools, the firmware images that could be
 recovered, and the vendor kernel. It is written so that an AI agent (or a human) can pick it up cold.
 
-**Status: root achieved; 10 of 18 partitions dumped (the 8 bootloader/modem ones are unreadable from Linux);
-LucinaOS ARMv7 Phase 0 boots on the handset through LK fastboot (RAM only, nothing flashed).**
+**Status: root achieved; 10 of 18 partitions dumped and re-verified by SHA-256 (the 8 bootloader/modem ones are
+unreadable from Linux); LucinaOS ARMv7 Phase 0 has never been observed to execute on the handset — a DRAM-base
+fault in the relocation code made any boot impossible, fixed 2026-12-04, and the vendor kernel's
+reboot-persistent RAM console at physical `0x0a700000` is the route to a first real signal. Nothing has ever been
+flashed.** See `docs/05-lucinaos.md`.
 
 ---
 
