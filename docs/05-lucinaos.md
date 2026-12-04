@@ -28,6 +28,52 @@ fastboot boot scripts/lucina-startim1.img   # -> "Booting OKAY"
 # phone now runs Phase 0, dark; hold Power ~10 s to return
 ```
 
+## The Rust pieces, and what each has actually done
+
+Three separate things are in play, and they have different evidence behind them. None of them has ever been
+observed to run on the handset.
+
+### The kernel — `kernel/armv7` (Diana's ARMv7 port)
+
+The boot head is hand-written ARM assembly (`src/arch/boot.S`, 304 lines), because there is no Rust way to turn an
+MMU on. In order it: stays in SVC with IRQ and FIQ masked; turns MMU/D-cache/I-cache off and invalidates I-cache,
+BTB and TLB (the previous kernel may have left state); takes the **DRAM base as the load address rounded down to
+a 1 MiB section** (see *The Phase 0 boot fault*); relocates to `DRAM + 0x8000`, going through a scratch copy at
+`DRAM + 32 MiB` if the copy would overwrite itself; zeroes `.bss` (which holds the boot page table); builds a
+short-descriptor L1 — 16 MiB identity map, a 512 MiB linear map whose first 16 MiB is normal and next 16 MiB is
+non-cacheable DMA, and a 64 MiB device window at `0xF0000000`; loads TTBR0 and DACR; invalidates by set/way;
+enables M/C/Z/I; sets VBAR to our vector table; calls `kernel_main(dtb, dram, load)`.
+
+The Rust side is `main.rs` 535 lines, `arch/mm.rs` 217, `arch/ramcons.rs` 145, `arch/trap.rs` 105. **The handset
+branch uses `cpu`, `mm`, `trap` and `ramcons` and nothing else** — `arch/gic`, `arch/serial`, `arch/timer` and all
+of `drivers/` (`ccm`, `epdc`, `i2c`, `max77696`, `wdog`) are i.MX6/PW3 code that the `Startim1` path never enters.
+On the handset, Phase 0 is: `mm::init` → log identity → read ATAGs → `mm::self_test` → `trap::self_test` → close
+the log → park with IRQs masked.
+
+### The boot-image tooling — `crates/lucina-bootimg` + `scripts/pack-startim1.sh`
+
+This is the part that stands in for a bootloader config: 1,272 lines, 16 host tests, encoding Android boot-image
+header v0 with page rounding and the partition-size ceiling. `scripts/pack-startim1.sh` builds the kernel, packs it
+at page 2048 / `base 0x00200000` / kernel `0x00208000` / tags `0x00200100` / cmdline
+`lucinaos.board=startim1 console=ttyMSM0`, takes its ceiling from the partition table rather than a hardcoded
+number, and **tests its own gate**: 7,337,985 bytes of kernel must be refused, and the same kernel must pack when
+uncapped. A packer that never refuses is not a gate.
+
+The image RAM-booted on the handset on 2026-12-04 is 45,056 B (kernel 42,824 B, ramdisk 0),
+`5600417f6225957b1914dc23c09c6da64e71e2698835264f9e411a4433f3f2d7`.
+
+### Minimal Diana userspace — `userspace/crates/lucina-init`
+
+7,725 lines, 113 host tests passing, with a `Board::Startim1` that is honest about being nothing yet: it is named
+**only** from the kernel command line (no ATAG or compatible string could identify it), its hostname is
+`lucinaos`, coldplug is off, and `startim1_children()` returns an **empty list**. That emptiness is the documented
+statement that there is nothing to start: no driver for the large-block NAND (hardware BCH layout unknown), no
+MIPI-DSI panel driver, no MSM v7 UART — so no shell, no getty, no rootfs. `setup()` reports the board as having no
+LucinaOS rootfs.
+
+It is **not in the handset image at all yet**: the packer deliberately emits `ramdisk 0 bytes`. The payload package
+(kernel Image + initramfs) is Phase 1, and it has to fit in the same 7,340,032 bytes as everything else.
+
 ## The Phase 0 boot fault (found 2026-12-04)
 
 `kernel/armv7/src/arch/boot.S` derived the DRAM base by masking the load address with `0xF8000000` — round

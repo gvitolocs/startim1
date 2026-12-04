@@ -74,6 +74,15 @@ maps to `Image.raw` offset `0xac258` — the mapping is verified.
 masked (no console yet), so the phone stays dark until Power is held. The stock `boot.bin` (5.5 MB) is
 **rejected** by this LK with `incomplete bootimage` — small images boot fine; see `docs/05-lucinaos.md`.
 
+Diana on this handset is three things, inventoried with sizes, test counts and what each has actually done in
+`docs/05-lucinaos.md` § *The Rust pieces*: the **ARMv7 kernel** (`kernel/armv7` — a 304-line assembly boot head
+plus `mm`/`trap`/`ramcons`; the i.MX6 drivers and GIC/serial/timer are never entered on this board), the
+**boot-image tooling** that substitutes for a bootloader config (`crates/lucina-bootimg` +
+`scripts/pack-startim1.sh`, which tests its own size gate), and **minimal Diana userspace** (`userspace/crates/
+lucina-init`, 113 host tests, `Board::Startim1` named only from the command line and starting an empty child list
+— no NAND driver, no panel driver, no MSM UART yet). The userspace is not in the image: the packer emits a
+zero-byte ramdisk until Phase 1.
+
 ## What does NOT work (do not retry)
 
 * **zergRush** (CVE-2011-3874): the vendor libsysutils has the fix; vold never crashes.

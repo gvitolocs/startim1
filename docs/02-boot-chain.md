@@ -49,6 +49,52 @@ kernel `0x00208000`, ramdisk `0x1300000` (stock) or `0x04000000` (our choice), t
 Stock `boot.bin`: kernel 0x35f3a4, ramdisk 0x275aa, tags 0x200100, page 2048.
 Stock `recovery.bin`: kernel 0x35f3a4, ramdisk 0x63357, tags 0x200100, page 2048.
 
+## How to install, and how to get back in (read from source 2026-12-04, none of it observed here)
+
+Three questions that block a `recovery` write, answered from `ebmajor/msm7627a_2038_lk` — **derived from public
+source, and the section above already proves this LK deviates from that source, so each is a hypothesis to be
+settled by the first attempt, not a fact.**
+
+**Does `fastboot flash recovery` need a signature?** No signature on the write path: `cmd_flash` for `boot` and
+`recovery` does `memcmp(data, BOOT_MAGIC, 8)` and fails with `image is not a boot image` if it is absent, and that
+is the whole check (`aboot.c:1073-1079`). Authentication lives on the *boot* path,
+`if (target_use_signed_kernel() && !device.is_unlocked && !device.is_tampered)` (`aboot.c:518`), and it is shared
+by `boot` and `recovery` — the only difference is which partition is read. If the vendor did build with
+`_SIGNED_KERNEL`, an unsigned image does not brick anything: `boot_linux_from_flash` returns `-1`, `aboot_main`
+falls through to `"Could not do normal boot. Reverting to fastboot mode"`, and the phone shows up on USB as
+`18d1:d00d` again. `read_device_info_flash()` finds no `devinfo` partition on this handset, so `is_unlocked` stays
+0 — this device cannot rescue itself into an unlocked state.
+
+**How do you get LK to boot `recovery`?** Not through an SD card update, and not necessarily through a key.
+`aboot_main` (`aboot.c:1207-1226`) sets `boot_into_recovery` from **`keys_get_state(KEY_VOLUMEUP)` or
+`KEY_HOME`**, and from **`check_reboot_mode() == RECOVERY_MODE`** where `RECOVERY_MODE` is `0x77665502`. The latter
+is the useful one: `target/msm7627a/init.c:364` reads it out of **`SMEM_APPS_BOOT_MODE`** in shared memory, which
+is what the Android side writes on `reboot recovery` — so **`adb reboot recovery` should enter recovery with no
+keys and no `misc` write.** The same block sends `KEY_VOLUMEDOWN` and `KEY_BACK` to fastboot, which explains the
+earlier observation that "the key combo" landed in a boot-loader-looking screen: that was the down key.
+Consequence for the rules in `AGENTS.md`: only `recovery` ever needs writing.
+
+**Can the booted kernel reboot the handset itself (so the RAM console survives)?** Yes, and this is the important
+one for a repeatable loop. There is no single reset register on this generation. LK's
+`reboot(reason)` is `msm_proc_comm(PCOM_RESET_CHIP, &reboot_reason, 0)` then spin
+(`platform/msm_shared/proc_comm.c:287-291`), i.e. an RPC to the modem/RPM over SMEM:
+
+```
+MSM_SHARED_BASE 0x00100000            (msm7x27a/include/platform/iomap.h:60)
+APP_COMMAND +0x00  APP_STATUS +0x04  APP_DATA1 +0x08  APP_DATA2 +0x0C  MDM_STATUS +0x14
+wait MDM_STATUS == PCOM_READY(1); writel(reason, APP_DATA1); writel(PCOM_RESET_CHIP=3, APP_COMMAND);
+doorbell writel(1, MSM_CSR_BASE 0xC0100000 + 0x400 + 6*4) = 0xC0100418; spin
+reason 0x77665502 -> LK enters recovery;  reason 0 -> LK boots `boot` (Android)
+```
+
+The vendor kernel does exactly the same: `msm_pm_restart` at `0xc008fd54` loads the `restart_reason` variable
+(`0xc073aca8`) and branches to `msm_proc_comm` at `0xc004bbc0`, and a neighbouring routine issues command **10 =
+`PCOM_POWER_DOWN`** — which confirms the two enums line up. Why this matters: a power-button hold is a cold PMIC
+shutdown that browns DRAM out, so it destroys the RAM console and makes "the image never ran" and "the log was lost
+at reset" look identical. A proc_comm reset is warm, and warm is what `ram_console: found existing buffer` proves
+survives. Note `0x00100000` is *below* the handset's `dram` base and `0xC0100418` is far above the 64 MiB device
+window, so a kernel that wants either needs a mapping for it.
+
 ## Recovery
 
 Stock recovery has no adbd (USB `283b:2050`, UMS LUNs 0 bytes). Menu: "apply update from sdcard".
