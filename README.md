@@ -13,14 +13,17 @@ unreadable from Linux); LucinaOS ARMv7 Phase 0 has been executed on the handset 
 over USB bulk while it was still running: two runs, 5,035 and 5,083 bytes, 0 NULs. And as of 2026-12-05 18:18 the
 handset boots **Diana** out of the flash with a root shell on the cable: `boot` and `recovery` were written, on the
 owner's instruction, with the image that had just been proved by a RAM boot, and both read back on the device as
-`203e1ed74f03fc154b478196df655bf61c1966da334057d779cd80c335986d07`; `adb devices` is empty because Android is no
-longer what it boots into. Nothing else on the NAND was written, and our own kernel port still has no NAND, panel
-or MSM UART driver.** As of 2026-12-05 19:36 the handset answers **SSH over Wi-Fi** as root, and the vendor
-`msm_fb` under Diana takes an arbitrary picture on the LCD, not just a boot log — both are RAM-only and neither
-survives a reboot; see `docs/08-wifi-and-panel.md` for the AR6003 bring-up, the three ways this vendor
-`wpa_supplicant` crashes, and the reason a correct framebuffer write can still leave the glass dark. See
-`docs/05-lucinaos.md` and, for the device-mode USB result and the write-back bug that hid it,
-`docs/07-usb-bring-up.md`.
+`203e1ed74f03fc154b478196df655bf61c1966da334057d779cd80c335986d07`. Nothing else on the NAND was written, and our own
+kernel port still has no NAND, panel or MSM UART driver.** As of 2026-12-05 19:36 the handset answers **SSH over
+Wi-Fi** as root, and the vendor `msm_fb` under Diana takes an arbitrary picture on the LCD, not just a boot log —
+both are RAM-only and neither survives a reboot; see `docs/08-wifi-and-panel.md` for the AR6003 bring-up, the three
+ways this vendor `wpa_supplicant` crashes, and the reason a correct framebuffer write can still leave the glass dark.
+**And as of the same evening there are two channels, not one: the handset's own vendor `adbd` on the cable now works
+under Diana (`uid=2000`, `283b:2055`, push/pull verified), because macOS has no RNDIS host driver and the cable's SSH
+is unreachable from that host — `adb` no longer "sees nothing", it sees a second shell.** See `docs/05-lucinaos.md`
+and, for the device-mode USB result and the write-back bug that hid it, `docs/07-usb-bring-up.md`; for the adb +
+Wi-Fi results, the four bugs the live boot logic had, and why there is now no software route into fastboot,
+`docs/09-adb-and-the-two-channels.md`.
 
 ---
 
@@ -43,10 +46,13 @@ survives a reboot; see `docs/08-wifi-and-panel.md` for the AR6003 bring-up, the 
    may ever write, and only with an explicit owner go-ahead. Never issue `fastboot getvar` at this handset: it
    resets the USB stack and can brick the phone. A Phase-0 run now asks the modem for a warm reset and comes back
    on its own — into **Diana**, not Android, since `boot` holds our image. If it instead parks, hold Power.
-7. There is a root shell today, and it is `ssh`, not `adb`: `ssh root@192.168.42.1` over the cable. Wi-Fi works
-   but is not automatic — `SSID=... PSK=... ./scripts/startim1-wifi.sh` brings the AR6003 up in RAM and prints the
-   address, which changes every boot (`docs/08-wifi-and-panel.md`). To put anything on the LCD, keep an fd on
-   `/dev/fb0` open or `msm_fb` blanks the panel when your writer exits.
+7. There are **two** root-ish shells today: `ssh root@192.168.42.1` over the cable (uid 0) and, when the gadget has
+   the adb function enabled, `adb shell` on the same cable (uid 2000) — the second one exists because **macOS has no
+   RNDIS driver and cannot reach the handset any other way** (`docs/09-adb-and-the-two-channels.md`). Wi-Fi works
+   but is not automatic on the flashed image — `SSID=... PSK=... ./scripts/startim1-wifi.sh` brings the AR6003 up in
+   RAM and prints the address, which changes every boot (`docs/08-wifi-and-panel.md`); the built image does it from
+   `/init`. To put anything on the LCD, keep an fd on `/dev/fb0` open or `msm_fb` blanks the panel when your writer
+   exits.
 
 ---
 
@@ -119,7 +125,9 @@ lucina-init`, 113 host tests, `Board::Startim1` named only from the command line
 zero-byte ramdisk until Phase 1.
 
 What answers on the handset's USB bus today is **Diana, from the flash** — the shell is `uid=0(root)` on
-`192.168.42.1` and `adb` sees nothing. The bare-metal Phase-0 kernel is what the USB console work runs, and it runs
+`192.168.42.1`, and `adb` answers on the same cable as `uid=2000` once the gadget carries the adb function (it is
+the vendor `adbd`, in the image built that evening; `docs/09-adb-and-the-two-channels.md`). The bare-metal Phase-0
+kernel is what the USB console work runs, and it runs
 from DRAM (`fastboot boot`), which is how it is tested without spending a write. The image that carries the shell —
 `out/diana-startim1/lucina-diana.img`, 5,089,280 B, the stock vendor zImage with our 1,549,569-byte initramfs — is
 in `recovery` **and** `boot` since 18:18 on 2026-12-05, verified by hashing the partitions from inside the running
@@ -141,6 +149,27 @@ the `insmod`. With that, plus a supplicant config that avoids the three things w
 build, plus a static address (dhcpcd is broken) and `iwconfig wlan0 power off` (132 ms → 2.3 ms round trip), the
 handset answers `ssh root@<wlan>` as uid 0. `scripts/startim1-wifi.sh`, and `docs/08-wifi-and-panel.md` for the
 measurements and the dead ends.
+
+### Two channels on the cable and in the air (2026-12-05, evening)
+
+Run from the live shell that same evening, and now written into the image's `/init`: the handset's **own vendor
+`adbd`** (138,388 B, ELF32 ARM EABI5 static, sha256 `15d99b757dbcf66f…`, taken from the vendor boot ramdisk) starts
+under Diana, the gadget goes `283b:2054 → 283b:2055`, and the host sees three interfaces — RNDIS control
+(`224/1/3`), CDC data (`10/0/0`) and `starTIM1 ADB Interface` (`255/66/1`). `adb shell` gives uid **2000** on
+`lucinaos` / 2.6.38.6+, and `adb push` / `pull` round-trips a 38-byte file with matching sha256, which
+`lucina-sshd` cannot do (no sftp, no scp subsystem). The reason to bother at all: **macOS has no RNDIS host driver**,
+so on that host the adb link is the only cable shell there is. Wi-Fi, in parallel, came up from the boot logic
+itself — `ssh` as uid 0 over `wlan0`, 4/4 pings at avg **2.303 ms**.
+
+Four bugs fell out of running it rather than reading it, each with its measurement in
+`docs/09-adb-and-the-two-channels.md`: a `/proc/mtd` parser that fed a partition's **size** to `mknod` and took the
+character major (90) instead of `mtdblock` (31); an ash `$(( ))` which is a **fatal syntax error** and not a failed
+substitution, which is why a Wi-Fi failure looked like silence; the vendor `wpa_supplicant` **segfaulting on a
+root-owned config** because it drops to uid 1010 before opening the file a second time (`0600` root → `rc 139`;
+`0600` owned by 1010 → associates within 20 s); and `adbd` making the same move to uid 2000 — so the fix for a
+running `adbd` that answers nothing is `chown 2000` on the gadget nodes, under the rule that an **open
+`/dev/android_adb` fd proves the link and a live process proves nothing**.
+
 ## What does NOT work (do not retry)
 
 * **zergRush** (CVE-2011-3874): the vendor libsysutils has the fix; vold never crashes.
@@ -159,6 +188,13 @@ measurements and the dead ends.
   is unreadable on a read-only `/data`. Expect a new address per boot.
 * **`iwpriv` on this driver**: none of the private ioctls its strings advertise are registered
   (`wlan0: no private ioctls`). Read state from `iwconfig` and `dmesg`.
+* **The cable shell from a Mac**: macOS has **no RNDIS host driver** — the handset appears as `283b:2054` and no
+  interface is created, so `192.168.42.1` does not exist there. Use `adb` on the same cable, which is userspace
+  libusb (`docs/09-adb-and-the-two-channels.md`).
+* **A software route into fastboot now that `boot` holds Diana**: every `adb reboot bootloader` recipe here went
+  through Android's init, which no longer runs. `/proc/sys/kernel/restart_cmd` is absent, `kexec` has zero hits in
+  `firmware/Image.raw`, and there is no `PCOM_RESET` path to boot-loader mode — so LK takes a hand on the device:
+  **Power + Volume Down** (`docs/09-adb-and-the-two-channels.md` § 9.7).
 
 
 ## Layout
@@ -174,6 +210,7 @@ measurements and the dead ends.
 | `docs/06-drivers.md` | kernel/driver analysis: addresses, symbol map, Ghidra/objdump recipes |
 | `docs/07-usb-bring-up.md` | USB device mode: the RAM-boot loop, stages S0–S4 on silicon, the write-back bug, what is still open |
 | `docs/08-wifi-and-panel.md` | the LCD (geometry, RGB565, the panel-off-on-last-close trap) and the AR6003 Wi-Fi bring-up, with the measurements and the dead ends |
+| `docs/09-adb-and-the-two-channels.md` | the vendor `adbd` on the cable and Wi-Fi in `/init`: the four bugs the live boot logic had, the two host-side traps, and why fastboot now needs a button hold |
 | `boot-logs/lucina-lcd.png` | the panel's contents, rendered from a `/dev/fb0` read-back over the WLAN — a render, not a photograph |
 | `tools/` | root exploit, dumper, OTA signer, build script |
 | `firmware/` | boot.bin, recovery.bin, zImage, Image.raw, ramdisk, MANIFEST, SHA256SUMS |

@@ -16,7 +16,9 @@ Directives for AI agents working on this repo. Read `README.md` first; details i
    `boot` was written once, on the owner's explicit instruction on 2026-12-05; that permission does not carry over.
 5. The recovery's OTA signature check cannot be defeated with the AOSP test key. Do not retry it.
 6. Wi-Fi and the LCD are **RAM-only on purpose** (`docs/08-wifi-and-panel.md`). Read-only mounts of `system` and
-   `data` are fine; making either behaviour survive a reboot needs a rebuilt initramfs and a write, so ask.
+   `data` are fine; making either behaviour survive a reboot needs a rebuilt initramfs and a write, so ask. (As of
+   2026-12-05 evening that rebuild exists and brings up adb and the WLAN from `/init` — built, **not written**, and
+   never yet booted as PID 1; `docs/09-adb-and-the-two-channels.md`.)
 
 ## Quick recipes
 
@@ -37,7 +39,10 @@ and trigger with `tools/trigger.c` (execs a `ff ff ff ff` file).
 Dump the NAND (as root): `tools/dump.rs` → `rustc --target armv7-unknown-linux-musleabihf -C linker=arm-linux-gnueabihf-gcc`.
 
 Build and boot LucinaOS Phase 0: `scripts/pack-startim1.sh`, then
-`adb reboot bootloader && fastboot boot out/startim1/lucina-startim1.img`.
+`adb reboot bootloader && fastboot boot out/startim1/lucina-startim1.img`. **`adb reboot bootloader` is an Android
+route**: with Diana in `boot` there is no demonstrated software way into LK (no `/proc/sys/kernel/restart_cmd`, no
+`kexec` in the kernel image, no `PCOM_RESET` to boot-loader mode), so reach the boot loader by holding
+**Power + Volume Down** (`docs/09-adb-and-the-two-channels.md` § 9.7).
 
 Wi-Fi, RAM-only, re-run after every boot (prints the SSH address; the passphrase never lands in this repo):
 ```
@@ -45,7 +50,9 @@ SSID="<your SSID>" PSK="<your passphrase>" WIFI_IP=192.168.100.200 ./scripts/sta
 ```
 It mounts `/system` read-only, loads `librasdioif.ko` then `ar6000.ko` — the AR6003 does not enumerate on `mmc1`
 until that second `insmod` — starts `wpa_supplicant -D wext` with a config that has **no** `ctrl_interface` line
-(any `ctrl_interface` crashes or fails here), switches power management off (132 ms → 2.3 ms), and pins the WLAN
+(any `ctrl_interface` crashes or fails here) and that the supplicant's own uid can re-open (**owned by 1010**: the
+vendor build drops to uid 1010 before the second open, and a root-owned 0600 config segfaults it, `rc 139` —
+`docs/09-adb-and-the-two-channels.md`), switches power management off (132 ms → 2.3 ms), and pins the WLAN
 host key by comparing it against the one already trusted on the cable.
 
 Put a picture on the LCD — and keep it there:
@@ -62,8 +69,15 @@ device, and `blank`, `state` and the backlight attribute all still read as if no
 * Boot format: `docs/02-boot-chain.md` (page 2048, kernel `0x00208000`, tags `0x00200100`, ramdisk `0x04000000`).
 * Kernel symbols: `kernel/kallsyms.txt`; image base `0xC0008000` in `firmware/Image.raw`.
 * Root evidence: `docs/03-root-diary.md` (`uid=0(root) gid=0(root)` output included).
-* The shell today: `ssh root@192.168.42.1` — Diana's dropbear on the RNDIS link, uid 0. Its host key is
+* The shell today is **two shells, both on the cable and one over the air**. `ssh root@192.168.42.1` — Diana's
+  `lucina-sshd` on the RNDIS link, uid 0 — is the root channel; its host key is
   `SHA256:hEJpSwY/7zhlqD0XZhHEu1tX+PoY/NbuHd30gSSoY1A` (ed25519, measured 2026-12-05, and the same bytes answer on
-  the Wi-Fi address, which is how a new interface gets trusted without `StrictHostKeyChecking=no`). `adb` sees nothing.
+  the Wi-Fi address, which is how a new interface gets trusted without `StrictHostKeyChecking=no`). `adb shell` also
+  works now — the handset's own vendor `adbd`, uid 2000 — and it is the **only** cable shell on macOS, which has no
+  RNDIS host driver. Root is still SSH; adb is a `shell`-user channel.
+* adb and the live Wi-Fi bring-up: `docs/09-adb-and-the-two-channels.md` (the `283b:2054 → 2055` composition change,
+  why an `adbd` that is *running* proves nothing while an open `/dev/android_adb` fd does, the `chown 1010` that the
+  vendor `wpa_supplicant` needs, and the fact that with Android gone there is **no software route into fastboot** —
+  LK takes Power + Volume Down).
 * Panel and Wi-Fi: `docs/08-wifi-and-panel.md` (framebuffer geometry, RGB565, the lcd-off-on-last-close rule;
   AR6003 module order, the three ways this `wpa_supplicant` dies, why the address is static and changes each boot).
