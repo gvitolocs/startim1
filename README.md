@@ -15,8 +15,12 @@ handset boots **Diana** out of the flash with a root shell on the cable: `boot` 
 owner's instruction, with the image that had just been proved by a RAM boot, and both read back on the device as
 `203e1ed74f03fc154b478196df655bf61c1966da334057d779cd80c335986d07`; `adb devices` is empty because Android is no
 longer what it boots into. Nothing else on the NAND was written, and our own kernel port still has no NAND, panel
-or MSM UART driver.** See `docs/05-lucinaos.md` and, for the device-mode USB result and the write-back bug that hid
-it, `docs/07-usb-bring-up.md`.
+or MSM UART driver.** As of 2026-12-05 19:36 the handset answers **SSH over Wi-Fi** as root, and the vendor
+`msm_fb` under Diana takes an arbitrary picture on the LCD, not just a boot log — both are RAM-only and neither
+survives a reboot; see `docs/08-wifi-and-panel.md` for the AR6003 bring-up, the three ways this vendor
+`wpa_supplicant` crashes, and the reason a correct framebuffer write can still leave the glass dark. See
+`docs/05-lucinaos.md` and, for the device-mode USB result and the write-back bug that hid it,
+`docs/07-usb-bring-up.md`.
 
 ---
 
@@ -37,9 +41,12 @@ it, `docs/07-usb-bring-up.md`.
    `/proc/last_kmsg`. See `docs/05-lucinaos.md` and `docs/07-usb-bring-up.md`.
 6. **Never flash anything.** The phone has no public firmware; `recovery` is the only partition this project
    may ever write, and only with an explicit owner go-ahead. Never issue `fastboot getvar` at this handset: it
-   resets the USB stack and can brick the phone. A
-   Phase-0 run now asks the modem for a warm reset and returns to Android by itself; if it instead parks, hold
-   Power.
+   resets the USB stack and can brick the phone. A Phase-0 run now asks the modem for a warm reset and comes back
+   on its own — into **Diana**, not Android, since `boot` holds our image. If it instead parks, hold Power.
+7. There is a root shell today, and it is `ssh`, not `adb`: `ssh root@192.168.42.1` over the cable. Wi-Fi works
+   but is not automatic — `SSID=... PSK=... ./scripts/startim1-wifi.sh` brings the AR6003 up in RAM and prints the
+   address, which changes every boot (`docs/08-wifi-and-panel.md`). To put anything on the LCD, keep an fd on
+   `/dev/fb0` open or `msm_fb` blanks the panel when your writer exits.
 
 ---
 
@@ -119,6 +126,21 @@ in `recovery` **and** `boot` since 18:18 on 2026-12-05, verified by hashing the 
 system rather than by trusting `fastboot`'s `OKAY`; `docs/05-lucinaos.md` § *Why not just flash `recovery`?* is the
 reasoning, including what the write settled about LK's signature checks.
 
+### The LCD and the Wi-Fi (RAM-only, both)
+
+Diana boots the **vendor** kernel, so the vendor drivers come with it, and two of them are now known well enough to
+use. The panel is `msmfb30_80301` on `/dev/fb0`: 320x480, 16 bpp, `stride` 640, three pages of 307,200 bytes,
+RGB565 little-endian (proved by decoding a read-back into legible text). The catch is that `msm_fb` runs
+`mipi_hx8357_lcd_off` when the **last** opener closes the device: the pixels survive, the glass goes dark, and
+neither `blank` nor `state` nor the backlight attribute says so. Hold an fd open and the picture stays up —
+`boot-logs/lucina-lcd.png` is rendered from such a read-back.
+
+The radio is an **AR6003 on `mmc1`** that does not enumerate until the vendor driver is loaded
+(`librasdioif.ko`, then `ar6000.ko ifname=wlan0 fwpath=/system/wifi/ath6k/`); the card appears as a side effect of
+the `insmod`. With that, plus a supplicant config that avoids the three things which crash this `wpa_supplicant`
+build, plus a static address (dhcpcd is broken) and `iwconfig wlan0 power off` (132 ms → 2.3 ms round trip), the
+handset answers `ssh root@<wlan>` as uid 0. `scripts/startim1-wifi.sh`, and `docs/08-wifi-and-panel.md` for the
+measurements and the dead ends.
 ## What does NOT work (do not retry)
 
 * **zergRush** (CVE-2011-3874): the vendor libsysutils has the fix; vold never crashes.
@@ -130,6 +152,14 @@ reasoning, including what the write settled about LK's signature checks.
   footer, `sig_start/ff ff/comment_size`) were tried; both rejected. `tools/sign23.py` is the correct
   signer — the key is simply not trusted.
 * **EDL / Sahara**: never enumerates; `fastboot oem edl` unknown; the `283b:2053` diag endpoint is read-dead.
+* **`dhcpcd` on the handset** (vendor 4.0.15): exits immediately, prints nothing, takes no lease, even with a
+  writable `/data/misc/dhcp`. Give `wlan0` a static address instead — `docs/08-wifi-and-panel.md`.
+* **Changing the Wi-Fi MAC** (vendor AR6003 driver): `ifconfig wlan0 hw ether ...` is refused with
+  `SIOCSIFHWADDR: Not supported`, and the driver randomises the address at every boot because `/data/misc/wifi/softmac`
+  is unreadable on a read-only `/data`. Expect a new address per boot.
+* **`iwpriv` on this driver**: none of the private ioctls its strings advertise are registered
+  (`wlan0: no private ioctls`). Read state from `iwconfig` and `dmesg`.
+
 
 ## Layout
 
@@ -143,10 +173,12 @@ reasoning, including what the write settled about LK's signature checks.
 | `docs/05-lucinaos.md` | LucinaOS port: boot image format, Phase 0, next steps |
 | `docs/06-drivers.md` | kernel/driver analysis: addresses, symbol map, Ghidra/objdump recipes |
 | `docs/07-usb-bring-up.md` | USB device mode: the RAM-boot loop, stages S0–S4 on silicon, the write-back bug, what is still open |
+| `docs/08-wifi-and-panel.md` | the LCD (geometry, RGB565, the panel-off-on-last-close trap) and the AR6003 Wi-Fi bring-up, with the measurements and the dead ends |
+| `boot-logs/lucina-lcd.png` | the panel's contents, rendered from a `/dev/fb0` read-back over the WLAN — a render, not a photograph |
 | `tools/` | root exploit, dumper, OTA signer, build script |
 | `firmware/` | boot.bin, recovery.bin, zImage, Image.raw, ramdisk, MANIFEST, SHA256SUMS |
 | `kernel/` | kallsyms.txt, symbol index |
-| `scripts/` | LucinaOS boot image + packer |
+| `scripts/` | LucinaOS boot image + packer, and the RAM-only Wi-Fi bring-up (`startim1-wifi.sh`) |
 
 ## Legal / provenance
 
