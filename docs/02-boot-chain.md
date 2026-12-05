@@ -36,6 +36,12 @@ USB id `18d1:D00D`, version string `0.5`.
 Observed on the device:
 * `fastboot boot scripts/lucina-startim1.img` (43,008 B, page 2048) → **`Booting OKAY`**, device leaves USB and
   parks (Phase 0, IRQs masked). Hold Power to recover.
+* **2026-12-05, and this is the usable form of the same command:** `fastboot boot <bootimg>` on a
+  71,680-byte build → `Sending 'boot.img' (70 KB) OKAY [0.019s]` / `Booting OKAY [0.004s]` / `Finished. Total
+  time: 0.023s`, and the kernel runs **out of DRAM** — it logs, and the log comes back. No NAND write, no
+  partition selection; the whole cycle including the trip back to Android is 68–69 s
+  (`docs/07-usb-bring-up.md`). `fastboot getvar` is never issued at this handset: it resets the USB stack and can
+  brick it, so `18d1:d00d` on the bus is how the boot loader is confirmed.
 * `fastboot boot firmware/boot.bin` (5,505,024 B, the stock image) → `FAILED (remote: 'incomplete bootimage')`.
   The stock image's own sizes (kernel 0x35f3a4, ramdisk 0x275aa) are smaller than the download; the check in
   `cmd_boot` (`page_size + round(kernel) + round(ramdisk) > sz`) should pass, so this LK's `sz`/page accounting
@@ -97,7 +103,12 @@ window, so a kernel that wants either needs a mapping for it.
 
 ## Recovery
 
-Stock recovery has no adbd (USB `283b:2050`, UMS LUNs 0 bytes). Menu: "apply update from sdcard".
+`283b:2050` is **not** a recovery signature — it is the vendor kernel's own default gadget composition, up before
+any init touches it. Observed on the way into Android (`journalctl -k`, 2026-12-05): device 73 at 09:46:10 is
+`283b:2050` and device 74 at 09:46:12 is `283b:2051`, i.e. Android's init switched it two seconds later. So a
+`2050` on the bus says only "a vendor kernel is up"; it does not say which ramdisk it booted.
+
+Stock recovery has no adbd (UMS LUNs 0 bytes). Menu: "apply update from sdcard".
 It verifies whole-file OTA signatures against its own key set and rejects an AOSP-testkey-signed package even
 when the footer is byte-correct for 2.3 (see `docs/03-root-diary.md`). `/cache/recovery` is root-only, so the
 `--update_package` command file cannot be planted from `shell`.

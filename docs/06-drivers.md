@@ -34,8 +34,12 @@ Find a symbol: `grep " msm_nand" kernel/kallsyms.txt`.
 | `msm_serial` (ttyMSM0) | `0xa9a00000` (iomem) | console candidate |
 | `msm_nand_phys` | `0xa0a00000` (iomem) | NAND controller |
 | `msm_sdcc.1/.2` | `0xa0400000` / `0xa0500000` | SD card controllers |
-| `msm_hsusb` | `0xa0800000` | USB device controller |
+| `msm_hsusb` | `0xa0800000` | USB device controller — driven from **our own** Phase-0 kernel since 2026-12-05; register-by-register results and what is still unknown are in `docs/07-usb-bring-up.md`, not here |
 | `mipi_dsi` | `0xa1100000` | panel |
+
+`msm_hsusb` is the one block on that list this port has now written to on silicon, so its LK-side line references
+(`platform/msm_shared/hsusb.c`) are the ones that have been checked against the handset; the others are still
+`Image.raw`-only.
 
 ## Driver order in the vendor kernel
 

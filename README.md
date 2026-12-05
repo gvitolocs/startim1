@@ -8,10 +8,15 @@ This repo is the full record of what was tried, what worked, the tools, the firm
 recovered, and the vendor kernel. It is written so that an AI agent (or a human) can pick it up cold.
 
 **Status: root achieved; 10 of 18 partitions dumped and re-verified by SHA-256 (the 8 bootloader/modem ones are
-unreadable from Linux); LucinaOS ARMv7 Phase 0 has never been observed to execute on the handset — a DRAM-base
-fault in the relocation code made any boot impossible, fixed 2026-12-04, and the vendor kernel's
-reboot-persistent RAM console at physical `0x0a700000` is the route to a first real signal. Nothing has ever been
-flashed.** See `docs/05-lucinaos.md`.
+unreadable from Linux); LucinaOS ARMv7 Phase 0 has been executed on the handset from RAM — 2026-12-05, it boots with
+`fastboot boot` (no NAND write), enumerates as `283b:7627` at High speed and streamed its RAM console to the host
+over USB bulk while it was still running: two runs, 5,035 and 5,083 bytes, 0 NULs. And as of 2026-12-05 18:18 the
+handset boots **Diana** out of the flash with a root shell on the cable: `boot` and `recovery` were written, on the
+owner's instruction, with the image that had just been proved by a RAM boot, and both read back on the device as
+`203e1ed74f03fc154b478196df655bf61c1966da334057d779cd80c335986d07`; `adb devices` is empty because Android is no
+longer what it boots into. Nothing else on the NAND was written, and our own kernel port still has no NAND, panel
+or MSM UART driver.** See `docs/05-lucinaos.md` and, for the device-mode USB result and the write-back bug that hid
+it, `docs/07-usb-bring-up.md`.
 
 ---
 
@@ -27,9 +32,14 @@ flashed.** See `docs/05-lucinaos.md`.
    **ascending value order**, all in one boot. Never loop past 0xffff.
 4. To dump partitions, put `tools/dump.rs` in the root script (see `docs/04-dump.md`).
 5. To boot LucinaOS: `scripts/pack-startim1.sh` builds a page-2048 Android boot image; `fastboot boot` it
-   (RAM only). See `docs/05-lucinaos.md`.
+   (RAM only — this LK answers `Booting OKAY`, so a Phase-0 cycle writes nothing and takes about a minute). The
+   kernel's log comes back two ways: live over USB bulk from `283b:7627`, and afterwards out of
+   `/proc/last_kmsg`. See `docs/05-lucinaos.md` and `docs/07-usb-bring-up.md`.
 6. **Never flash anything.** The phone has no public firmware; `recovery` is the only partition this project
-   may ever write, and only with an explicit owner go-ahead. Recovery from a parked RAM boot: hold Power.
+   may ever write, and only with an explicit owner go-ahead. Never issue `fastboot getvar` at this handset: it
+   resets the USB stack and can brick the phone. A
+   Phase-0 run now asks the modem for a warm reset and returns to Android by itself; if it instead parks, hold
+   Power.
 
 ---
 
@@ -69,19 +79,45 @@ maps to `Image.raw` offset `0xac258` — the mapping is verified.
 
 ### LucinaOS Phase 0 on the hardware
 
-`fastboot boot scripts/lucina-startim1.img` → LK replies **`Booting OKAY`**, jumps to the kernel with
-`r0=0, r1=machtype 3351, r2=ATAG list`. Nothing is written to NAND. The Phase 0 kernel parks with IRQs
-masked (no console yet), so the phone stays dark until Power is held. The stock `boot.bin` (5.5 MB) is
-**rejected** by this LK with `incomplete bootimage` — small images boot fine; see `docs/05-lucinaos.md`.
+**Observed running, 2026-12-05.** `fastboot boot <bootimg>` → LK replies `Sending 'boot.img' (70 KB) OKAY
+[0.019s]` / `Booting OKAY [0.004s]` and jumps to the kernel with `r0=0, r1=machtype 3351, r2=ATAG list`; the image
+executes out of DRAM and **nothing is written to NAND**. The kernel's own first log lines are the proof it ran on
+this silicon and not in QEMU:
+
+```
+LUCINA-STARTIM1-PHASE0-BEGIN
+midr 0x410fc051 impl 0x41 arch 0xf part 0xc05 variant 0x0 rev 0x1
+dram 0x00200000 load 0x00208000 tags 0x00200100
+board Startim1
+```
+
+It then drives the USB device controller at `0xa0800000` itself, enumerates as `283b:7627` at **High speed**, reaches
+`Phase::Configured`, and streams that console to the host over bulk IN — 5,035 and 5,083 bytes in two runs, byte-exact
+against the same boot's `/proc/last_kmsg`, 0 NULs. The run ends with `PCOM_RESET_CHIP` and Android comes back on its
+own. Full stage table, the write-back bug that made the first stream 87% empty, and what is still open:
+`docs/07-usb-bring-up.md`. That kernel is still shell-less: it has no NAND driver, no panel driver and no MSM UART.
+The shell this handset gives today comes from Diana — the vendor kernel with our initramfs — over RNDIS, from the
+flash (`docs/05-lucinaos.md`), not from anything on this page.
+
+The stock `boot.bin` (5.5 MB) is **rejected** by this LK with `incomplete bootimage` — small images boot fine; see
+`docs/05-lucinaos.md`.
 
 Diana on this handset is three things, inventoried with sizes, test counts and what each has actually done in
-`docs/05-lucinaos.md` § *The Rust pieces*: the **ARMv7 kernel** (`kernel/armv7` — a 304-line assembly boot head
-plus `mm`/`trap`/`ramcons`; the i.MX6 drivers and GIC/serial/timer are never entered on this board), the
-**boot-image tooling** that substitutes for a bootloader config (`crates/lucina-bootimg` +
+`docs/05-lucinaos.md` § *The Rust pieces*: the **ARMv7 kernel** (`kernel/armv7` — a 336-line assembly boot head
+plus `mm`/`trap`/`ramcons`/`pcomm`/`hsusb`; the i.MX6 drivers and GIC/serial/timer are never entered on this board),
+the **boot-image tooling** that substitutes for a bootloader config (`crates/lucina-bootimg` +
 `scripts/pack-startim1.sh`, which tests its own size gate), and **minimal Diana userspace** (`userspace/crates/
 lucina-init`, 113 host tests, `Board::Startim1` named only from the command line and starting an empty child list
 — no NAND driver, no panel driver, no MSM UART yet). The userspace is not in the image: the packer emits a
 zero-byte ramdisk until Phase 1.
+
+What answers on the handset's USB bus today is **Diana, from the flash** — the shell is `uid=0(root)` on
+`192.168.42.1` and `adb` sees nothing. The bare-metal Phase-0 kernel is what the USB console work runs, and it runs
+from DRAM (`fastboot boot`), which is how it is tested without spending a write. The image that carries the shell —
+`out/diana-startim1/lucina-diana.img`, 5,089,280 B, the stock vendor zImage with our 1,549,569-byte initramfs — is
+in `recovery` **and** `boot` since 18:18 on 2026-12-05, verified by hashing the partitions from inside the running
+system rather than by trusting `fastboot`'s `OKAY`; `docs/05-lucinaos.md` § *Why not just flash `recovery`?* is the
+reasoning, including what the write settled about LK's signature checks.
 
 ## What does NOT work (do not retry)
 
@@ -106,6 +142,7 @@ zero-byte ramdisk until Phase 1.
 | `docs/04-dump.md` | how the dump was taken, what is readable, the 8 unreadable partitions |
 | `docs/05-lucinaos.md` | LucinaOS port: boot image format, Phase 0, next steps |
 | `docs/06-drivers.md` | kernel/driver analysis: addresses, symbol map, Ghidra/objdump recipes |
+| `docs/07-usb-bring-up.md` | USB device mode: the RAM-boot loop, stages S0–S4 on silicon, the write-back bug, what is still open |
 | `tools/` | root exploit, dumper, OTA signer, build script |
 | `firmware/` | boot.bin, recovery.bin, zImage, Image.raw, ramdisk, MANIFEST, SHA256SUMS |
 | `kernel/` | kallsyms.txt, symbol index |
