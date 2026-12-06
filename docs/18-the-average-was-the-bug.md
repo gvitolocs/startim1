@@ -106,7 +106,7 @@ twice — once clipped to that box, once whole — and three things are required
 **equal**; the rows **above** the box still carry a sentinel colour that nothing in the render was allowed to touch;
 and the same below it.
 
-The second half is the half that matters, and it is the half that was broken invisibly for three serials. An
+The sentinel half is the half that matters, and it is the half that was broken invisibly for three serials. An
 unbounded plate copy wrote outside the box and no evidence of it survived anywhere: the composer lifts **only the
 box** into the framebuffer, so the pixels beyond it were never shipped, never read back, never compared, and never in
 a preview render. The bug produced no artefact on the glass, no mismatch in `verify()`, and no different hash, across
@@ -143,8 +143,8 @@ print the same mean and behave differently is exactly the case the old report co
 ## 18.8 Two readings the table forces
 
 * **The improvement is in the tail, not in the mean.** Serial 18 and serial 19 are the same drag by frame rate —
-  27.5 against 27.4 — and a different drag by the thing a finger reports: deadline misses go **147 → 54** out of
-  ~411 drawing frames, and 233 of them now finish inside 16 ms where they were spread over the 16–25 band. If this
+  27.5 against 27.4 — and a different drag by the thing a finger reports: the missed-deadline count goes **147 of 412
+  → 54 of 411**, and 233 of those frames now finish inside 16 ms where they were spread over the 16–25 band. If this
   step had been judged on fps it would have been judged a nothing.
 * **A page turn in serial 19 draws *more* of the page per frame than serial 17 did, at twice the rate**: 47.1 %
   against 32.5 %, 22.3 fps against 13.3. That single row is the lesson of the whole step. Pixel count was never the
@@ -217,11 +217,11 @@ install saved the new binary as the copy of the old one, so the file a rollback 
 the screen. The bug is **open**; it belongs to the installer's save-previous path.
 
 What worked here is the compare-before-write rule of `docs/13` § 13.2: `rollback` hashed the bytes it was about to
-restore, found them disagreeing with the record, and refused. Had it trusted the filename, it would have "restored serial 18"
-by installing serial 19, with no output to show for it. The consequence for anyone reading this repo is narrow but
-real — after an install of a serial that was already installed, check the hash of `apps/previous/<app>` against the
-record before calling a rollback a way back. The § 18.7 numbers do not depend on this: they came from the staged
-bundles in `update/staged/`, not from the rollback path.
+restore, found them disagreeing with the record, and refused. Had it trusted the filename, it would have "restored
+serial 18" by installing serial 19, with no output to show for it. The consequence for anyone reading this repo is
+narrow but real — after an install of a serial that was already installed, check the hash of `apps/previous/<app>`
+against the record before calling a rollback a way back. The § 18.7 numbers do not depend on this: they came from the
+staged bundles in `update/staged/`, not from the rollback path.
 
 ## 18.12 Not claimed, and what is still slow
 
