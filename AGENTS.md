@@ -255,8 +255,10 @@ that is how the serial 17/18/19 table was produced.
   hash for lag: it is in motion only. **A turn's first tick was a blur, and the bake now sits on an idle tick**
   (`docs/21` § 21.8): `Backdrop::ensure` used to make a page's photograph *and* its blurred copy (259.384 ms,
   1688.7 ns/px — 6.7× a whole page raster) inside that frame, which is where the 385–408 ms opening tick came from.
-  Baking on a still tick takes a turn's first frame to 46–48 ms and its worst tick to 68–88 ms — measured on the
-  handset, **not yet installed**, so a phone running serial 23 still pays 380 ms. Two things survive it: the cold wake
+  Baking on a still tick takes a turn's first frame to 46–48 ms and its worst tick to 68–88 ms on the host path, and
+  **serial 24 is installed** (`docs/22`), where the same measurement on the glass is a worst frame of **54.5/59.4 ms**
+  with **0 frames over 100 ms** during turns — against serial 23's 125–162 ms plus a 385–408 ms opening tick. Two
+  things survive it: the cold wake
   and a process's first frame stay ~380 ms, because the page already on the glass is drawn by that frame whether or not
   a bake happened, so the only fix for it is a cheaper blur, not a better schedule; and the 398 ms is still spent, on a
   tick nobody is watching, which is what makes it correct rather than free. **While a page moves,
@@ -264,6 +266,16 @@ that is how the serial 17/18/19 table was produced.
   above the page on all three — so do not propose another rect-precision fix; the cost is `fill_rrect_soft` (862.4
   ns/px), `scrim` (634.8) and a photograph `blit` (582.5), against 158.8 for `glass` and 133.8 for an opaque fill.
   The figures are host-path with no framebuffer, so add the 6.47–7.39 ms write and read them as ±15%.
+* **Serial 24 is the build on the glass, and `docs/22-serial-24-on-the-glass-what-an-install-has-to-prove.md` is why
+  that sentence needs evidence**: the bundle's digests, the `23`-character member-name gate that rejected
+  `startim1-serial24.bundle`, the install that printed four successes and then left the dark glass anyway, the
+  `setsid env LUCINA_FONT_DIR=… --panel /dev/fb0` line that brought it back, and the two proofs that the running bytes
+  are the installed ones — `readlink /proc/<pid>/exe` with no `(deleted)`, plus the `pre-drawn on an idle tick` lines
+  only the new code prints (758 ms / 93 ms on a contended boot, not the 398 ms of the host path). It records the suite
+  as **13 pass / 1 FAIL then 14 pass** on the same binary and explains why the storm threshold stayed where it is: a
+  `ticks >= 100` window is a wall clock, not a gesture. And it states the provenance risk in its own words — the tree
+  that built this binary carries another lane's uncommitted `lucina-glass` work, so **the merged tree does not
+  reproduce the shipped bytes**; compare a future release against § 22.4 knowing that.
 * **An install can leave the handset with no UI, and `reboot` will not fix it from here.** Serial 23 (`docs/20`
   § 20.5) is the evidence: `lucina-appupdate push --install` replaces the binary and reports `no supervised try left,
   reboot to pick it up`, because `init.sh` gives the panel three tries *per boot* and a long-lived boot may have spent
