@@ -2,10 +2,12 @@
 
 The owner's sentence, quoted as sent: **"fix the setting i also want to be able to fix the brightness"**. Two asks, and
 the first one was not what it sounded like. The idle-minutes setting was not being ignored by the panel — it could not
-be *written*. `docs/15-360-dp-and-a-glass-that-goes-dark-by-itself.md` § 15.1 documents the resolution order (command
-line → `/data/lucina/settings/screen-off` → the built-in default), and the code does exactly that, but the middle step
-has never existed on a handset. The second ask was real and new: serial 16 (`docs/16-the-standby-light-that-stayed-on.md`)
-gives the lamp one answer, 255 lit and 0 dark, and there was no way to ask for anything in between.
+be *written*. `crates/lucina-app-glass/src/screen.rs` has resolved the minutes as command line →
+`/data/lucina/settings/screen-off` → built-in default since serial 15, and it still does exactly that; what
+`docs/15-360-dp-and-a-glass-that-goes-dark-by-itself.md` § 15.1 published was only the flag, which is part of how the
+next line stayed invisible for two serials. On the handset, the middle step has never existed. The second ask was real
+and new: serial 16 (`docs/16-the-standby-light-that-stayed-on.md`) gives the lamp one answer, 255 lit and 0 dark, and
+there was no way to ask for anything in between.
 
 Both shipped as **serial 17** through `docs/13-an-app-update-system-that-never-writes-flash.md`'s route — into `/data`,
 no partition written.
@@ -19,10 +21,10 @@ The handset, at 11:38, with the panel running:
 ls: /data/lucina/settings: No such file or directory
 ```
 
-Nothing creates it. `grep -n settings boot/startim1/init.sh` returns nothing at all, and the branches that prepare the
-data partition make `/run/lucina`, `/usr/share/fonts` and `/data/lucina/logs` — the boot script writes
-`boot-timestamps.txt` into the logs directory two lines later, so "make the directory before you write into it" is the
-rule everywhere except here. The ramdisk is rebuilt on every boot and only the data partition survives, so that
+Nothing creates it. `grep -n settings boot/startim1/init.sh` returns nothing at all, and the two places that prepare the
+data partition make `/data/lucina/logs` (line 787) and, in the panel's own branch, `/run/lucina`, `/usr/share/fonts`
+and `/data/lucina/logs` with a font symlink (line 891) — so "make the directory before you write into it" is the rule
+everywhere except here. The ramdisk is rebuilt on every boot and only the data partition survives, so that
 directory would have to be created by something, and nothing was. `echo 2 > /data/lucina/settings/screen-off` from ssh
 fails with "No such file or directory" — which is exactly what "the setting does not work" looks like from the end where
 somebody is typing.
