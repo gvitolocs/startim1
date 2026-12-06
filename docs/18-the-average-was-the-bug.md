@@ -201,7 +201,7 @@ that outlives this doc. One discrepancy, stated rather than smoothed over: 23 mi
 two tests, or two of them were replaced rather than added in the serials between, and this doc cannot tell which from
 here — so the older lines stand as those commits printed them, and the disagreement is written up in `docs/15` § 15.6.
 The unit side, for what it is worth, reconciles exactly: 23 as counted at serials 14–15, plus the four tests serial 16
-says it added, plus the five serial 17 counts, is 32.
+counts, plus the five serial 17 is recorded as adding in `screen.rs`, is 32.
 
 ## 18.11 One real bug found on the way, unfixed and named
 
