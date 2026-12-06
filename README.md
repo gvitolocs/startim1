@@ -172,8 +172,21 @@ run that turns to the page with `backdrop: None` opens at 56 ms, with the wake 3
 as the second witness. And while a page is in motion the clipped rects buy nothing: an area that costs 1.252 ms
 statically animates at 46.97 ms a tick, and the areas' own sums exceed the whole page on all three pages. What
 costs a frame is **soft edges over photographs** — `fill_rrect_soft` 862.4 ns/px, `scrim` 634.8, a photo `blit`
-582.5, against 158.8 for the `glass` composite they serve. `docs/21-an-inventory-of-motion-and-the-400-ms-first-tick.md`;
-nothing in its fix list is implemented yet, and `lucina-glass` is where two of the three items live.
+582.5, against 158.8 for the `glass` composite they serve. `docs/21-an-inventory-of-motion-and-the-400-ms-first-tick.md`.
+
+**As of 2026-12-06 18:50 the owner said *fix*, and item 1 of that list is done.** The 385–408 ms belonged to
+`Backdrop::ensure` blurring the arriving page's photograph inside the first tick of the turn, and the panel — not the
+glass — decides when a canvas first asks, so the bake moved to a tick that drew nothing: one page per still tick, into
+a scratch canvas that never reaches the display, and the canvas returned once every page has its field. Measured on the
+handset, twice per turn by `--panel-anims`: a turn into agenda opens at **46–48 ms instead of 381–392**, its worst tick
+falls from 381–399 ms to 68–88 ms and its mean from ~65 to ~46 ms, and the move's wall clock drops about 30%. The
+control is the turn into the page with `backdrop: None`, which moves from 55 to 45 ms — inside the instrument's ±15%,
+i.e. not at all, exactly as the attribution predicted. The live loop was proved the same way without installing
+anything: run for eight seconds, it logged `agenda pre-drawn on an idle tick in 398 ms` and then reported *91 frames of
+which 0 drew at 0.00 ms*, so the bake is one-shot and a settled page still repaints nothing. What survives: the cold
+wake and a process's very first frame stay ~380 ms (that frame draws the page on the glass either way, so only a
+cheaper blur fixes it), and a turn is still a whole page per tick — the spike is gone, the ~21 fps is not. Nothing was
+installed and no partition was written; § 21.8 has the table, the trade and the remaining fix order.
 
 ---
 
@@ -443,7 +456,7 @@ not work here** (`docs/15-360-dp-and-a-glass-that-goes-dark-by-itself.md`).
 | `docs/18-the-average-was-the-bug.md` | the animation benchmark: what an average hides, `FRAME_BUCKETS`/`ms_worst`/`over`, the rest / wiggle / swipe passes with one panel at a time, the blend tables and the finger-wide dirtiness and the bytes-per-frame fixes, the serial 17/18/19 table, the run that had to be thrown away, and what is still slow |
 | `docs/19-a-test-suite-that-runs-on-the-phone.md` | `lucina-apptest`: the sixteen-verb suite language and the runner that executes it **on the handset**, the three refusals (no flash name, settings-only writes, `execve` not a shell), the report that keeps going and names its basis, the four suites and what the phone answered, and the four things it found — including that the panel's `frames` are loop ticks and a watched case gets no report at all |
 | `docs/20-the-second-lamp-and-the-turn-made-of-copies.md` | serials 20–22: the keypad lamp as a **second PMIC channel** (`255`/`255` awake, `0`/`0` after standby) and the blank that reaches neither a second time, the panel's report reborn as a 5 s/60 s window with `ticks`/`dark`/`drew` — which is why every `fps` in `docs/14`–`docs/18` is a tick rate — the page turn composed with row copies instead of `blit` (4.1–4.6 fps → 18.4–22.2, 200.36–236.22 ms → 36.24/37.96/44.39, four decorations costing 155 ms given up), the `--panel-parts` tables that name what is left, the four defects the suite had and the handset caught, serial 22's digests and unchanged previews, and the Cortex-A5 that always had an FPU |
-| `docs/21-an-inventory-of-motion-and-the-400-ms-first-tick.md` | `--panel-anims`: twelve animated elements, a page turn, a wake and the update card, each fired by its real gesture and timed tick by tick through the panel's own `Composer::frame` — the build page nearly fits a 33 ms tick (26.28–32.74 ms) and every agenda and notification element does not (39.07–52.16 ms, 9–13 fps); **at rest nothing repaints** (16/16 idle tails, 0 px of `EveryFrame` areas); a turn's first tick is **385–408 ms of `Backdrop::ensure` blur** (259.384 ms, 1688.7 ns/px, 6.7× a whole page), which is why the turn into the page with `backdrop: None` opens at 56 ms and why the wake is 380.9 ms cold against 28.29 warm; and a frame **in motion is a whole page** (an area costing 1.252 ms animating at 46.97 ms a tick, areas' sums above the page on all three), so the lever is soft edges over photographs — 862.4 ns/px of shadow, 634.8 of scrim, 582.5 of photo blit — not another rect |
+| `docs/21-an-inventory-of-motion-and-the-400-ms-first-tick.md` | `--panel-anims`: twelve animated elements, a page turn, a wake and the update card, each fired by its real gesture and timed tick by tick through the panel's own `Composer::frame` — the build page nearly fits a 33 ms tick (26.28–32.74 ms) and every agenda and notification element does not (39.07–52.16 ms, 9–13 fps); **at rest nothing repaints** (16/16 idle tails, 0 px of `EveryFrame` areas); a turn's first tick is **385–408 ms of `Backdrop::ensure` blur** (259.384 ms, 1688.7 ns/px, 6.7× a whole page), which is why the turn into the page with `backdrop: None` opens at 56 ms and why the wake is 380.9 ms cold against 28.29 warm; and a frame **in motion is a whole page** (an area costing 1.252 ms animating at 46.97 ms a tick, areas' sums above the page on all three), so the lever is soft edges over photographs — 862.4 ns/px of shadow, 634.8 of scrim, 582.5 of photo blit — not another rect. § 21.8 executes fix item 1: the bake moved onto a still tick, turning a turn's first frame from 381–392 ms into 46–48 ms and its worst tick into 68–88 ms on the handset, while the control turn into the page with no photograph stays inside the noise |
 | `boot-logs/lucina-lcd.png` | the panel's contents, rendered from a `/dev/fb0` read-back over the WLAN — a render, not a photograph |
 | `tools/` | root exploit, dumper, OTA signer, build script |
 | `firmware/` | boot.bin, recovery.bin, zImage, Image.raw, ramdisk, MANIFEST, SHA256SUMS |

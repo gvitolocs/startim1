@@ -252,10 +252,14 @@ that is how the serial 17/18/19 table was produced.
   `docs/21-an-inventory-of-motion-and-the-400-ms-first-tick.md` (`--panel-anims`, twelve elements plus a turn, a wake
   and the card, through the panel's own `Composer::frame`). **At rest nothing repaints** — 16/16 idle tails, 0 px of
   `EveryFrame` areas, `0 of the 6 frames drew, 0.00 ms` in a dark window — so never chase standby or the dirty-region
-  hash for lag: it is in motion only. **A turn's first tick is a blur**: `Backdrop::ensure` makes a page's photograph
-  *and* its blurred copy (259.384 ms, 1688.7 ns/px — 6.7× a whole page raster) inside that frame, which is where the
-  385–408 ms opening tick and the 380.9 ms cold wake come from (28.29 ms warm, and the one turn that enters a page
-  with `backdrop: None` opens at 56 ms); fix it by baking before the frame, not by drawing less. **While a page moves,
+  hash for lag: it is in motion only. **A turn's first tick was a blur, and the bake now sits on an idle tick**
+  (`docs/21` § 21.8): `Backdrop::ensure` used to make a page's photograph *and* its blurred copy (259.384 ms,
+  1688.7 ns/px — 6.7× a whole page raster) inside that frame, which is where the 385–408 ms opening tick came from.
+  Baking on a still tick takes a turn's first frame to 46–48 ms and its worst tick to 68–88 ms — measured on the
+  handset, **not yet installed**, so a phone running serial 23 still pays 380 ms. Two things survive it: the cold wake
+  and a process's first frame stay ~380 ms, because the page already on the glass is drawn by that frame whether or not
+  a bake happened, so the only fix for it is a cheaper blur, not a better schedule; and the 398 ms is still spent, on a
+  tick nobody is watching, which is what makes it correct rather than free. **While a page moves,
   a frame is a whole page**: an area costing 1.252 ms statically animates at 46.97 ms a tick, and the areas' sums are
   above the page on all three — so do not propose another rect-precision fix; the cost is `fill_rrect_soft` (862.4
   ns/px), `scrim` (634.8) and a photograph `blit` (582.5), against 158.8 for `glass` and 133.8 for an opaque fill.

@@ -170,7 +170,7 @@ of elements, it is the count of **soft edges drawn over photographs**.
 1. **Move the bake out of the frame.** Build a page's `Backdrop` when the move is *requested* — in `go()` / `act`, or on
    any idle tick before it; a settled page has 33 ms free sixteen times a second and uses none of it. This deletes the
    largest single frame in this entire document (385–408 ms) from every turn into agenda and from every cold wake, with
-   no new mathematics.
+   no new mathematics. **Done, on the idle tick** — the panel owns that tick, so no other crate had to move: § 21.8.
 2. **Make the blur cheaper**, since it is 1688.7 ns/px. `glass::BLUR` is 16 dp; a field that soft cannot be judged at
    half resolution, so blur 160×240 and blit up. And one reusable row/column buffer would replace the 960 `Vec<u32>`
    allocations a single blur makes (`crates/lucina-glass/src/canvas.rs:865` allocates a fresh column vector for every
@@ -197,8 +197,63 @@ of elements, it is the count of **soft edges drawn over photographs**.
 * **§ 21.4 attributes the 380 ms tick to the blur from three measured facts** — 259.384 ms for the call, the 13× cold/warm
   ratio, and the bake appearing in the two turns that enter a page with `Backdrop::ensure` and not in the one that enters
   a page without it — not from a profiler, because this board has none.
-* **Nothing in § 21.6 is implemented.** Items 1–2 live in `lucina-glass`, which is a different lane's crate; this
-  document is the measurement that a future release should be judged against, and it describes serial 23's binary plus a
-  host-only instrument.
+* **Item 1 of § 21.6 is implemented; items 2–4 are not.** Item 1 needed no change outside `lucina-app-glass`, because
+  the idle tick belongs to the panel (§ 21.8); item 2 is inside `lucina-glass`, a different lane's crate, and stays a
+  request with numbers attached. § 21.1–§ 21.5 describe serial 23's binary measured by a host-only instrument; § 21.8's
+  two columns describe the patched build measured on the handset — which is **not installed**, so the phone in the
+  photograph on `docs/05` still pays the 380 ms first tick.
 * The at-rest evidence is the handset's own log and the sixteen-tick idle tails. `every_demo_runs` still reports 2 of 8
   host demos painting a minute after they end (`docs/19` § 19.2), so that test is not part of § 21.3's claim.
+
+## 21.8 Item 1 executed: the photograph is baked on a tick nobody is watching
+
+The owner's word was *fix*. Item 1 was the only one of the four that this lane can finish by itself, and it turns out
+not to need the other crate at all: `Backdrop::ensure` fills a cache the first time a canvas of that size asks for it,
+and the panel — not the glass — decides *when* a canvas asks. So the branch that used to `continue` when a tick found
+nothing dirty now bakes one page before it continues.
+
+One page per still tick, in index order, skipping the page already on the glass (its frames have already filled its
+field), rasterized into a scratch canvas the loop never presents; and once every page has been visited the scratch is
+dropped, because on a handset with 165 MB and tens of megabytes of free storage a 320×480 canvas plus its blur has no
+further use. Deliberately **not** baked in `go()`: a key repeat can request a turn, and 400 ms inside the input path
+would delay the read that has to happen every 33 ms. A still tick has the same milliseconds and no deadline to lose.
+
+`--panel-anims` now prices every turn twice — once as the loop runs it, once with the arriving page drawn into a
+throwaway canvas first, which is the same call the panel makes. On the handset:
+
+| turn | tick 1 alone | worst tick of the move | mean per tick | wall clock of the move |
+|---|---|---|---|---|
+| build → agenda | 392 ms | 399.49 ms | 65.35 ms | 2483 ms |
+| build → agenda, pre-baked | **46 ms** | **68.85 ms** | **45.68 ms** | **1736 ms** |
+| notif → agenda | 381 ms | 381.41 ms | 63.98 ms | 2431 ms |
+| notif → agenda, pre-baked | **48 ms** | **88.43 ms** | **45.87 ms** | **1743 ms** |
+| build → notif | 55 ms | 59.31 ms | 41.68 ms | 1584 ms |
+| build → notif, pre-baked | 45 ms | 50.00 ms | 40.27 ms | 1530 ms |
+
+The last pair is the control, and it behaves as § 21.4's attribution requires: the notification page has no photograph
+at all, so pre-baking it moves a 55 ms first tick to 45 ms — inside the instrument's ±15%, i.e. no change. The two
+turns that enter agenda lose the entire 380–399 ms frame, and the move's wall clock falls by roughly 30%, because there
+is a second less work inside it.
+
+The live loop was proved the same way, without installing anything: the patched binary was run a second time against
+the framebuffer for eight seconds with its output to its own file, and it logged `agenda pre-drawn on an idle tick in
+398 ms`, `notification pre-drawn on an idle tick in 45 ms`, `every page has its field; the bake scratch is returned`.
+Its next window reported *91 frames in 3.0 s, 0 of the 91 frames drew, 0.00 ms of drawing*, which is the other half of
+the claim: the bake is one-shot and did not turn a settled page into a repaint. Two processes were writing the glass
+for those eight seconds, so that run's *fps* line describes neither (`docs/20` § 20.5 says why); the three `pre-drawn`
+lines and the zero-draw window are that process's own bookkeeping and stand.
+
+What this does not do, stated so nobody has to rediscover it:
+
+* **The bake still costs 398 ms**, now on a tick that was idle. Nothing is lost — the glass already holds the settled
+  frame, and the kernel queues events while the loop is inside the call — but a finger that goes down during that
+  stretch is answered up to 400 ms late. That is the argument for one page per tick rather than a pass over all pages.
+* **The cold wake and a process's first frame stay at ~380 ms.** The page on the glass is skipped, because the first
+  frame the panel makes draws that page whether or not a bake happened; moving the cost earlier cannot make it smaller.
+  Item 2 is what removes it.
+* **A turn is still a whole page per tick** (§ 21.5). After this, agenda's mean is 45.68 ms against a 33 ms deadline.
+  The spike is gone; the ~21 fps is not.
+* **Nothing was installed and no partition was written.** The test suite is unchanged on purpose: it pins the digest of
+  the installed binary, and a case asserting `pre-drawn on an idle tick` can only pass once that build is what the
+  supervisor starts. When it is added it must read the log with `file`, not `log` — a boot-time line sits outside the
+  byte marks a case takes for itself, which is the reason the suite's geometry case already uses `file`.
