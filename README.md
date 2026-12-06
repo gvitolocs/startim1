@@ -75,6 +75,17 @@ it at the moment dmesg shows `lcd_off` and feeds it again on a tap. Shipped as *
 the same updater, into `/data`, no partition written, and the three preview renders are byte-identical to serial 15's —
 which is the proof that a standby change touched no pixels. `docs/16-the-standby-light-that-stayed-on.md`.
 
+**As of 2026-12-06 11:45 the glass has a brightness, and the settings exist.** "fix the setting i also want to be able
+to fix the brightness" turned out to be two things. The saved idle-minutes setting had never worked on a handset — not
+because the panel ignored it, but because **nothing in the boot creates `/data/lucina/settings`**, so
+`echo 2 > /data/lucina/settings/screen-off` failed with "No such file or directory"; the panel now writes the two files
+it is running if they are missing, never over a number that is already there. And `brightness` is now a setting: a
+percent of the node's own `max_brightness` (read, not assumed), 1..100, re-read once a second so ssh can dim the phone
+without a restart, with standby still owning 0 and the wake returning the *setting* rather than 255. Verified on the
+handset: `echo 40` → `node=102 pin=hi` inside a second, dark at 42 s → `node=0 pin=lo`, a tap → `node=102`. Shipped as
+**serial 17** (`2026.12.06-17`), into `/data`, no partition written, and the three preview renders are byte-identical to
+serials 14–16. `docs/17-the-setting-nobody-could-write.md`.
+
 ---
 
 ## TL;DR for an agent
@@ -311,7 +322,11 @@ not work here** (`docs/15-360-dp-and-a-glass-that-goes-dark-by-itself.md`).
   `/sys/class/graphics/fb0/blank`, then the lamp to match, the lamp last in both directions
   (`docs/16-the-standby-light-that-stayed-on.md` §§ 16.3, 16.6). The blank node still **reads back empty**, so `cat` is
   not evidence of anything, and `FBIOBLANK` must not be used because opening and the last close of `/dev/fb0` are
-  themselves lcd events (`docs/15-360-dp-and-a-glass-that-goes-dark-by-itself.md` § 15.1).
+  themselves lcd events (`docs/15-360-dp-and-a-glass-that-goes-dark-by-itself.md` § 15.1). Between those two ends there
+  *is* a usable level: `/data/lucina/settings/brightness` is a percent of the node's own `max_brightness`, re-read once
+  a second, with standby keeping 0 — and that directory is made by the panel itself, because **no part of the boot
+  creates it**, which is why the saved setting before serial 17 could not be written at all
+  (`docs/17-the-setting-nobody-could-write.md` §§ 17.1–17.3).
 
 
 ## Layout
@@ -335,6 +350,7 @@ not work here** (`docs/15-360-dp-and-a-glass-that-goes-dark-by-itself.md`).
 | `docs/14-from-6-5-to-29-7-frames-per-second.md` | the frame-rate work: no vsync, the raster was the cost, the retained canvas and the deadline tick, the load it buys, and the two reports that turned out to be false |
 | `docs/15-360-dp-and-a-glass-that-goes-dark-by-itself.md` | the phone drawn at 360 dp with fewer elements, `lucina-standby` wired to the glass through `/sys/class/graphics/fb0/blank`, the idle frames that now draw and write nothing, and the `FBIOPAN_DISPLAY` claim that turned out to be false |
 | `docs/16-the-standby-light-that-stayed-on.md` | the backlight this repo said did not exist: reading the running kernel with no `/dev/mem` (mknod, kallsyms, objdump), `gpio-96 (lcdc_bl_en)` as the witness, the write that looked swallowed and was only 0.1 s late, and standby's second node |
+| `docs/17-the-setting-nobody-could-write.md` | why "the setting does not work" was a missing directory (`/data/lucina/settings` is created by no part of the boot), the panel publishing the numbers it runs, brightness as a percent of the node's own `max_brightness`, the flag that pins a knob, and serial 17 |
 | `boot-logs/lucina-lcd.png` | the panel's contents, rendered from a `/dev/fb0` read-back over the WLAN — a render, not a photograph |
 | `tools/` | root exploit, dumper, OTA signer, build script |
 | `firmware/` | boot.bin, recovery.bin, zImage, Image.raw, ramdisk, MANIFEST, SHA256SUMS |

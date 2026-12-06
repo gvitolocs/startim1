@@ -37,7 +37,9 @@ Directives for AI agents working on this repo. Read `README.md` first; details i
    glass when a process exits. The blank node **reads back empty**, so state is kept by writing, not by `cat`. There is
    no backlight *class device* — `/sys/class/backlight` exists but is **empty** — and the brightness is the *leds*
    device `/sys/class/leds/lcd-backlight/brightness` (`max_brightness` 255), which **does** drive the lamp: **a `blank`
-   leaves it burning**, so standby writes `4`/`0` to `blank` and then `0`/`255` to the lamp, the lamp last in both
+   leaves it burning**, so standby writes `4`/`0` to `blank` and then `0`/the-level to the lamp — the level being
+   `/data/lucina/settings/brightness` as a percent of the node's own `max_brightness`, full unless someone changed it —
+   with the lamp last in both
    directions, **one write per edge, never the same state twice**. The pin lags a write by ~0.1 s, so let it settle
    before sampling; `/sys/kernel/debug/gpio`'s `gpio-96 (lcdc_bl_en)` is how you check the pin, and the `brightness`
    attribute by itself is not evidence about light. And **there is no page flipping on this kernel**:
@@ -100,6 +102,17 @@ device, and `blank`, `state` and the backlight attribute all still read as if no
 430 ms) and only then `echo 255` to the lamp — never `FBIOBLANK`, and never believe a `cat` of either node
 (`docs/15-360-dp-and-a-glass-that-goes-dark-by-itself.md` § 15.1,
 `docs/16-the-standby-light-that-stayed-on.md` §§ 16.3, 16.6).
+
+Change what the running panel does with the glass, from ssh, with no restart — the panel re-reads these once a second:
+```sh
+cat /data/lucina/settings/screen-off /data/lucina/settings/brightness   # minutes; percent of max_brightness
+echo 40 > /data/lucina/settings/brightness    # the node becomes max_brightness * 40 / 100 = 102 here
+echo 3 > /data/lucina/settings/screen-off     # dark after 180 s of no touch; 0 is never
+```
+Both files live on `/data`, which is UBIFS and survives a reboot, and the **panel creates them** on its first run
+because no part of the boot does (`docs/17-the-setting-nobody-could-write.md` §§ 17.1, 17.2). Writing 0 to the setting
+is not dark: the setting is clamped to 1..100 and standby owns the bottom. `--screen-off`/`--brightness` on the panel's
+command line pin their knob for that run — `/init` starts it with neither, so on a handset the files decide.
 
 Update the apps in `/data` (never a partition; `docs/13` for the guards and the verbs):
 ```sh
@@ -165,3 +178,9 @@ Inject a touch, and read it back from the receiving end (`docs/12` § 12.5 — a
   handset that reports the lamp, and the four that do not (empty `/sys/class/backlight`, an outward-facing lux sensor,
   a ~215 `current_now`, a `led-gpio-pdm` register that refuses to be read); the swallowed-write reading that was
   really a ~0.1 s pin lag, and the machinery deleted because of it; serial 16's two-node `Glass` and its four tests).
+* The setting nobody could write: `docs/17-the-setting-nobody-could-write.md` (`/data/lucina/settings` is created by
+  **no part of the boot**, so the saved idle-minutes setting was unreachable rather than ignored and the panel now
+  publishes the two numbers it runs; brightness as a percent of the node's own `max_brightness`, read at open rather
+  than assumed; 1..100 with standby owning 0 and the wake returning the setting, not 255; a change made while the
+  glass is dark waiting for the wake; the once-a-second latch, and a command-line flag pinning its knob; serial 17,
+  and the fact that a quarter of the register is not a quarter of the light).

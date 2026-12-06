@@ -40,8 +40,9 @@ directions — put out once the controller is down, and fed again after the 430 
 the picture rather than the driver coming up.
 
 Three rules from the proved core are what make the behaviour correct rather than merely plausible, and all three are
-tested in `src/screen.rs` (15 tests, including the four of `docs/16-the-standby-light-that-stayed-on.md`) against temp
-dirs and `/nonexistent`:
+tested in `src/screen.rs` (20 tests, of which the four `docs/16-the-standby-light-that-stayed-on.md` counts are about
+the lamp and the five `docs/17-the-setting-nobody-could-write.md` counts are about the settings) against temp dirs and
+`/nonexistent`:
 
 * the off timer counts from the **later** of the last input and the last hold's end, so a card that was busy cannot
   eat the next idle period;
