@@ -108,8 +108,21 @@ panel: brightness 40 % (102/255)
          node=102 pin=hi      # back to the setting, not to 255
 ```
 
-`/data/lucina/settings/brightness` reads `40` and `/data/lucina/settings/screen-off` reads `1`, and both files were
-created by the panel rather than by a hand. The command line of the running panel is
+`/data/lucina/settings/brightness` reads `100` and `/data/lucina/settings/screen-off` reads `1` now — the 40 above was
+a demonstration, and it was undone the same way it was done. One more round, taken last, is the better proof of the
+rule in § 17.3 that a change made in the dark waits: with the glass already dark (`node=0`, `pin=lo`),
+
+```
+# echo 100 > /data/lucina/settings/brightness
+panel: brightness 100 % (255/255)      # the intent is said, and nothing is written
+         node=0  pin=lo                # 1.5 s later: still dark, still no blink in the black
+# touch 160,240 on event1:
+panel: screen on by input
+         node=255 pin=hi               # and the pending level lands with the wake
+```
+
+Both directions are therefore measured rather than asserted: a setting written while lit reaches the node inside a
+second, and one written while dark waits for something to wake the glass. The command line of the running panel is
 `/data/lucina/apps/lucina-app-glass --panel /dev/fb0` — no flags — read out of `/proc`, which is what makes the files
 authoritative on a handset rather than a default fighting a launcher.
 
