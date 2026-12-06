@@ -31,14 +31,20 @@ Directives for AI agents working on this repo. Read `README.md` first; details i
    and `install` alike, before a byte is written; its only writes are under `/data/lucina` and markers in
    `/run/lucina` (`docs/13-an-app-update-system-that-never-writes-flash.md` § 13.1). Its exit codes are part of the
    contract: 0 did what was asked, 1 refused, 3 nothing is pending.
-9. **The screen is darkened by writing `/sys/class/graphics/fb0/blank` — `4` = lcd off, `0` = lcd on — and by nothing
-   else.** `FBIOBLANK` is deliberately not used: opening `/dev/fb0` and the last close of it are themselves `lcd_on` /
-   `lcd_off` events, so the ioctl fights the panel's own handle and blanks the glass when a process exits. The node
-   **reads back empty**, so state is kept by writing, not by `cat`; there is no backlight (`/sys/class/backlight` does
-   not exist, and `lcd-backlight/brightness` writes change nothing). And **there is no page flipping on this kernel**:
+9. **The screen is darkened by writing `/sys/class/graphics/fb0/blank` — `4` = lcd off, `0` = lcd on — and the lamp is
+   a *separate* node that this does not switch.** `FBIOBLANK` is deliberately not used: opening `/dev/fb0` and the last
+   close of it are themselves `lcd_on` / `lcd_off` events, so the ioctl fights the panel's own handle and blanks the
+   glass when a process exits. The blank node **reads back empty**, so state is kept by writing, not by `cat`. There is
+   no backlight *class device* — `/sys/class/backlight` exists but is **empty** — and the brightness is the *leds*
+   device `/sys/class/leds/lcd-backlight/brightness` (`max_brightness` 255), which **does** drive the lamp: **a `blank`
+   leaves it burning**, so standby writes `4`/`0` to `blank` and then `0`/`255` to the lamp, the lamp last in both
+   directions, **one write per edge, never the same state twice**. The pin lags a write by ~0.1 s, so let it settle
+   before sampling; `/sys/kernel/debug/gpio`'s `gpio-96 (lcdc_bl_en)` is how you check the pin, and the `brightness`
+   attribute by itself is not evidence about light. And **there is no page flipping on this kernel**:
    `FBIOPAN_DISPLAY` returns `EINVAL` although the driver reports three pages of 480 lines and `ypanstep 1`, so no code
    or plan may assume a flip makes a partial write safe
-   (`docs/15-360-dp-and-a-glass-that-goes-dark-by-itself.md` §§ 15.1, 15.5; corrects `docs/14` § 14.2).
+   (`docs/16-the-standby-light-that-stayed-on.md` §§ 16.3–16.6, which is what corrected this rule;
+   `docs/15-360-dp-and-a-glass-that-goes-dark-by-itself.md` §§ 15.1, 15.5; corrects `docs/14` § 14.2).
 
 ## Quick recipes
 
@@ -85,10 +91,15 @@ dd of=/dev/fb0 bs=307200 count=3 < image-565.raw     # 320x480 RGB565 LE, 3 page
 setsid sh -c 'exec > /dev/fb0 2>/dev/null < /dev/null; while :; do sleep 3600; done' &
 ```
 Without the second line the panel goes dark: `msm_fb` runs `mipi_hx8357_lcd_off` when the last opener closes the
-device, and `blank`, `state` and the backlight attribute all still read as if nothing happened. To darken it
-deliberately, without disturbing whoever holds `/dev/fb0`, write the sysfs node — `echo 4 > /sys/class/graphics/fb0/blank`
-(lcd off, 160 ms) and `echo 0` (ili9487 reset + lcd on, 430 ms) — never `FBIOBLANK`, and never believe a `cat` of it
-(`docs/15-360-dp-and-a-glass-that-goes-dark-by-itself.md` § 15.1).
+device, and `blank`, `state` and the backlight attribute all still read as if nothing happened — the attribute reads
+`255` because none of this touches the lamp, which is **still burning behind the dark glass**
+(`docs/16-the-standby-light-that-stayed-on.md` § 16.3: `/sys/kernel/debug/gpio`'s `gpio-96 (lcdc_bl_en)` says
+`out hi`). To darken it deliberately, without disturbing whoever holds `/dev/fb0`, write the sysfs nodes —
+`echo 4 > /sys/class/graphics/fb0/blank` (lcd off, 160 ms) and then
+`echo 0 > /sys/class/leds/lcd-backlight/brightness`; on the way back in, `echo 0` to `blank` (ili9487 reset + lcd on,
+430 ms) and only then `echo 255` to the lamp — never `FBIOBLANK`, and never believe a `cat` of either node
+(`docs/15-360-dp-and-a-glass-that-goes-dark-by-itself.md` § 15.1,
+`docs/16-the-standby-light-that-stayed-on.md` §§ 16.3, 16.6).
 
 Update the apps in `/data` (never a partition; `docs/13` for the guards and the verbs):
 ```sh
@@ -147,3 +158,10 @@ Inject a touch, and read it back from the receiving end (`docs/12` § 12.5 — a
   make it correct; `blank` takes `4` and `0` and reads back empty; the serial-13/14/15 measurement table, including
   the two ways those numbers are easy to misread; `FBIOPAN_DISPLAY` = `EINVAL`; and what is explicitly not claimed —
   motion still costs 25–45 ms a frame, and `/init` is not supervising the panel on this boot).
+* The standby light that stayed on: `docs/16-the-standby-light-that-stayed-on.md` (how to read the **running** kernel
+  with no `/dev/mem` node — `mknod /tmp/mem c 1 1`, `/proc/kallsyms`, `dd`, `arm-none-eabi-objdump --adjust-vma`,
+  plus the nearest-symbol caveat that makes a long call list untrustworthy; `mipi_hx8357_lcd_off` proved not to call
+  `mipi_hx8357_set_backlight`; `/sys/kernel/debug/gpio`'s `gpio-96 (lcdc_bl_en)` as the only instrument on this
+  handset that reports the lamp, and the four that do not (empty `/sys/class/backlight`, an outward-facing lux sensor,
+  a ~215 `current_now`, a `led-gpio-pdm` register that refuses to be read); the swallowed-write reading that was
+  really a ~0.1 s pin lag, and the machinery deleted because of it; serial 16's two-node `Glass` and its four tests).

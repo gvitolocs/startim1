@@ -63,6 +63,18 @@ frames became 1754/1800**, 28.80 ms → 1.22 ms of drawing a frame, 8.1 → 29.1
 changes shipped as serials 14 and 15 through the same updater — into `/data`, no partition written.
 `docs/15-360-dp-and-a-glass-that-goes-dark-by-itself.md`.
 
+**As of 2026-12-06 11:20 standby puts the light out too.** The owner's report — "when standby bakllight is not off but
+screen is dark" — was correct, and what this repo said about the backlight was not: `blank` runs
+`mipi_hx8357_lcd_off`, whose text (disassembled out of live kernel memory) never calls
+`mipi_hx8357_set_backlight`, and `/sys/kernel/debug/gpio` shows **`gpio-96 (lcdc_bl_en)` still `out hi`** through a
+blank. The lamp is therefore real and lives on `/sys/class/leds/lcd-backlight/brightness` (`max_brightness` 255) as an
+*leds* device — `/sys/class/backlight` exists but is empty, which is what the old "there is no backlight" was
+mistaking for absence. `Glass` (`crates/lucina-app-glass/src/screen.rs`) now owns both nodes, writing the lamp after
+the blank in each direction, one write per transition: serial 15 held the pin high for 104 s of dark, serial 16 drops
+it at the moment dmesg shows `lcd_off` and feeds it again on a tap. Shipped as **serial 16** (`2026.12.06-16`) through
+the same updater, into `/data`, no partition written, and the three preview renders are byte-identical to serial 15's —
+which is the proof that a standby change touched no pixels. `docs/16-the-standby-light-that-stayed-on.md`.
+
 ---
 
 ## TL;DR for an agent
@@ -188,8 +200,10 @@ Diana boots the **vendor** kernel, so the vendor drivers come with it, and two o
 use. The panel is `msmfb30_80301` on `/dev/fb0`: 320x480, 16 bpp, `stride` 640, three pages of 307,200 bytes,
 RGB565 little-endian (proved by decoding a read-back into legible text). The catch is that `msm_fb` runs
 `mipi_hx8357_lcd_off` when the **last** opener closes the device: the pixels survive, the glass goes dark, and
-neither `blank` nor `state` nor the backlight attribute says so. Hold an fd open and the picture stays up —
-`boot-logs/lucina-lcd.png` is rendered from such a read-back.
+neither `blank` nor `state` nor the backlight attribute says so — that silence is about the panel, not a licence to
+ignore the lamp, since `docs/16-the-standby-light-that-stayed-on.md` § 16.3 finds the backlight pin still `out hi`
+through such a dark. Hold an fd open and the picture stays up — `boot-logs/lucina-lcd.png` is rendered from such a
+read-back.
 
 The radio is an **AR6003 on `mmc1`** that does not enumerate until the vendor driver is loaded
 (`librasdioif.ko`, then `ar6000.ko ifname=wlan0 fwpath=/system/wifi/ath6k/`); the card appears as a side effect of
@@ -288,11 +302,16 @@ not work here** (`docs/15-360-dp-and-a-glass-that-goes-dark-by-itself.md`).
   driver reports `ypanstep 1 xpanstep 1 virtual 1440 lines -> 3 pages of 480`, so partial writes go into the visible
   page and no flip makes them safe (`docs/15-360-dp-and-a-glass-that-goes-dark-by-itself.md` § 15.5, correcting
   `docs/14` § 14.2).
-* **Dimming the panel**: `/sys/class/backlight` does not exist, and `/sys/class/leds/lcd-backlight/brightness` accepts
-  writes and keeps them and changes nothing on the glass. Off and on are available, by writing
-  `/sys/class/graphics/fb0/blank` (`4` then `0`) — and that node **reads back empty**, so `cat` is not evidence of
-  anything, and `FBIOBLANK` must not be used because opening and the last close of `/dev/fb0` are themselves lcd
-  events (`docs/15-360-dp-and-a-glass-that-goes-dark-by-itself.md` § 15.1).
+* **Dimming the panel**: there is no *backlight class device* — `/sys/class/backlight` exists but is **empty** — and
+  no level between off and on has been shown to do anything. The brightness is the *leds* device
+  `/sys/class/leds/lcd-backlight/brightness` (`max_brightness` 255), and it **does** drive the lamp:
+  `gpio-96 (lcdc_bl_en)` in `/sys/kernel/debug/gpio` is the file that proves it. What this bullet used to say — "there
+  is no backlight, and writes to that node change nothing on the glass" — was wrong, and the practical consequence is
+  that **a `blank` of the panel leaves the lamp burning**, so standby writes **both** nodes: `4`/`0` to
+  `/sys/class/graphics/fb0/blank`, then the lamp to match, the lamp last in both directions
+  (`docs/16-the-standby-light-that-stayed-on.md` §§ 16.3, 16.6). The blank node still **reads back empty**, so `cat` is
+  not evidence of anything, and `FBIOBLANK` must not be used because opening and the last close of `/dev/fb0` are
+  themselves lcd events (`docs/15-360-dp-and-a-glass-that-goes-dark-by-itself.md` § 15.1).
 
 
 ## Layout
@@ -315,6 +334,7 @@ not work here** (`docs/15-360-dp-and-a-glass-that-goes-dark-by-itself.md`).
 | `docs/13-an-app-update-system-that-never-writes-flash.md` | `lucina-appupdate`: the verbs, the Partition refusal, the signing and the 23-character name gate, the atomic replacement path, the install that killed itself, five installs including three by tap, and the `EPIPE` abort |
 | `docs/14-from-6-5-to-29-7-frames-per-second.md` | the frame-rate work: no vsync, the raster was the cost, the retained canvas and the deadline tick, the load it buys, and the two reports that turned out to be false |
 | `docs/15-360-dp-and-a-glass-that-goes-dark-by-itself.md` | the phone drawn at 360 dp with fewer elements, `lucina-standby` wired to the glass through `/sys/class/graphics/fb0/blank`, the idle frames that now draw and write nothing, and the `FBIOPAN_DISPLAY` claim that turned out to be false |
+| `docs/16-the-standby-light-that-stayed-on.md` | the backlight this repo said did not exist: reading the running kernel with no `/dev/mem` (mknod, kallsyms, objdump), `gpio-96 (lcdc_bl_en)` as the witness, the write that looked swallowed and was only 0.1 s late, and standby's second node |
 | `boot-logs/lucina-lcd.png` | the panel's contents, rendered from a `/dev/fb0` read-back over the WLAN — a render, not a photograph |
 | `tools/` | root exploit, dumper, OTA signer, build script |
 | `firmware/` | boot.bin, recovery.bin, zImage, Image.raw, ramdisk, MANIFEST, SHA256SUMS |
