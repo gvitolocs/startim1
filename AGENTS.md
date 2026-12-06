@@ -255,4 +255,6 @@ that is how the serial 17/18/19 table was produced.
   returns cleanly and does nothing — `/proc/uptime` kept counting from the same boot. So after any install, prove the
   panel is running (`/proc/*/exe` links; `pgrep` is absent) and, if it is not, start it with `init.sh`'s own line under
   `setsid`. Do not describe an install as live from the state file alone: the state file records what is on the flash
-  of `/data`, not what is on the glass.
+  of `/data`, not what is on the glass. `restart.rs` has since learned to start the screen itself when the supervisor
+  stays silent, **but that change is not on the handset** — the installed updater still prints the sentence above, so
+  keep proving the panel through `/proc/*/exe` after every install until a release carries it.

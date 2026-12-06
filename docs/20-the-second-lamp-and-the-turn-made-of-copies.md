@@ -278,8 +278,19 @@ setsid env LUCINA_FONT_DIR=/data/lucina/fonts /data/lucina/apps/lucina-app-glass
 `setsid` rather than with `&`, and there is no `nohup` to reach for on this ramdisk. Started that way it came back as
 pid 10650 — `first frame 579.19 ms after open`, then a 5 s window at 26.8 fps with 45 of 134 ticks drawing, both lamps
 at 255. What is *not* proven by this release is the ordinary case: an install landing on a boot that still has its
-three tries. The updater should take the restart into its own hands instead of relying on that budget, and until it
-does, `previous/` plus a hand-started panel is the rollback plan.
+three tries.
+
+The trap itself has a fix in the tree and none on the phone. `crates/lucina-appupdate/src/restart.rs` now starts the
+screen itself when no supervisor answers inside `SUPERVISOR_WAIT` (8 s against `init.sh`'s 3 s sleep, so the silence
+is a real answer): `/bin/setsid`, the panel's own log for stdio, and the command line *and environment* read out of
+`/proc` before the kill — `LUCINA_FONT_DIR` comes from `init.sh`, and a panel started without it paints a page with no
+glyphs on it. It then believes `/proc` rather than the pid `setsid` returned, and reports
+`the updater ran it and it is not in /proc, so it died on the way up` when the new process does not appear. Verified
+as far as a host can: 55 lib and 18 integration tests, plus `/bin/setsid` on the ramdisk confirmed by a detached
+process that outlived its ssh session. **Not installed**, because shipping it means replacing the program that
+installs things: the armv7 binary is 1,129,164 B `sha256:73624691b5b5f024c0ed93fe90f906ad06c867ede0051295236cb40c785a2aa0`
+and the handset still behaves exactly as described above. Until it ships, `previous/` plus a hand-started panel is the
+rollback plan.
 
 ## 20.6 What this release corrects in the earlier documents
 
