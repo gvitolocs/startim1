@@ -22,16 +22,26 @@ The node is `/sys/class/graphics/fb0/blank`: `4` runs `mipi_hx8357_lcd_off`, `0`
 * **`FBIOBLANK` is deliberately not used.** Opening `/dev/fb0` and the last close of it are themselves `lcd_on` /
   `lcd_off` events in this driver, so the ioctl would fight the panel's own open handle and blank the glass when a
   process exits. Writing the sysfs node is the only path that does not disturb the framebuffer owner.
-* **There is no backlight.** `/sys/class/backlight` does not exist, and
-  `/sys/class/leds/lcd-backlight/brightness` accepts writes and keeps them, and changes nothing on the glass. "Dim"
-  is not available; off and on are.
+* **The backlight is a node, and `blank` leaves it burning.** `/sys/class/backlight` **exists but is empty**, which is
+  why the handset's brightness is the *leds* device `/sys/class/leds/lcd-backlight/brightness` and not a backlight
+  device. This bullet used to read "there is no backlight … changes nothing on the glass": that was an inference from
+  an empty directory and from nobody having read the pin, and it was wrong. The lamp is real, it is on that node, and
+  writing `4` to `blank` runs `lcd_off` while the lamp stays fed — `gpio-96 (lcdc_bl_en)` in `/sys/kernel/debug/gpio`
+  is the file that says so. What was being reached for is still true in a narrower form: "dim" as a level is not the
+  interface here, since what is measured and shipped is `0` and `255`, one write per transition. Both nodes, the
+  values, and the way `lcd_off` was proved not to call the backlight are in
+  `docs/16-the-standby-light-that-stayed-on.md` §§ 16.2–16.6.
 
 `Glass::open` probes by opening the node for write rather than by blanking and re-lighting, so starting the panel does
 not flash the screen; a node that refuses to open is reported as "never dark" and the panel runs unchanged. The knob is
-`--screen-off <minutes>`, default 1, and `0` means never.
+`--screen-off <minutes>`, default 1, and `0` means never. Since `docs/16-the-standby-light-that-stayed-on.md` § 16.6
+the `Glass` of this paragraph owns **two** nodes, probed the same way, with the lamp written *after* the blank in both
+directions — put out once the controller is down, and fed again after the 430 ms of reset + `lcd_on`, so a wake reveals
+the picture rather than the driver coming up.
 
 Three rules from the proved core are what make the behaviour correct rather than merely plausible, and all three are
-tested in `src/screen.rs` (11 tests) against temp dirs and `/nonexistent`:
+tested in `src/screen.rs` (15 tests, including the four of `docs/16-the-standby-light-that-stayed-on.md`) against temp
+dirs and `/nonexistent`:
 
 * the off timer counts from the **later** of the last input and the last hold's end, so a card that was busy cannot
   eat the next idle period;

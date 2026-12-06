@@ -66,7 +66,13 @@ opener of `/dev/fb0` closes it:
 
 The pixels stay in memory — a read-back is still byte-exact — but the glass is dark, and nothing in sysfs tells
 you: `blank` reads **empty** and `state` reads `0` either way, and
-`/sys/class/leds/lcd-backlight/brightness` stays at `255` of `255`. The backlight is not what went off; the panel is.
+`/sys/class/leds/lcd-backlight/brightness` stays at `255` of `255`. **That sentence used to end "the backlight is not
+what went off; the panel is", and as a rule about this device it was wrong.** It is right about *this* blackout — the
+panel's controller really is what dropped, and `brightness` really did not change — but the lamp is a separate thing
+that this path does not switch either: the same `mipi_hx8357_lcd_off` runs on a sysfs `blank`, and measuring the pin
+across one shows the lamp still fed (`out hi`) while the glass is dark. So "unchanged `brightness`" was never
+evidence about the lamp; the file that reports the lamp is `/sys/kernel/debug/gpio`, which lists
+**`gpio-96 (lcdc_bl_en)`** with its level (`docs/16-the-standby-light-that-stayed-on.md` §§ 16.1, 16.3, 16.6).
 
 So any tool that writes the screen and exits can blank the handset. To keep an image visible, hold the device
 open for as long as it should be seen:
