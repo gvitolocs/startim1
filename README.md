@@ -158,6 +158,23 @@ phone and failed on a used one. It puts the glass down first now, and a state fi
 anything is on the screen. Against this binary the glass suite ran `12 cases, 84 steps in 254 s -- 12 pass` — twelve
 cases, none skipped, the first fully green run — and `docs/20` § 20.4 prints the three report windows it measured.
 
+**As of 2026-12-06 17:00 every animated element has a number of its own.** The owner asked which of them were
+fluid and which still needed work, and neither a page's 36–44 ms nor a storm's 18.4–22.2 fps could answer that, so
+`lucina-app-glass --panel-anims` runs twelve elements through the panel's own `Composer::frame`, each fired by its
+real gesture — a core action word, a press/release, or a drag injected as the `Pointer` events the page actually
+reads — and fails loudly if an element has stopped answering its gesture. The split is clean: the build page's
+three elements nearly fit (26.28–32.74 ms against a 33 ms tick) and every agenda and notification element misses
+outright (39.07–52.16 ms, 9–13 effective fps), while at rest *nothing* repaints — 16/16 idle tails per element and
+0 px of never-resting areas, matching the live log's `597 ticks with the glass dark, 0 of the 6 frames drew`.
+Two causes, both new. A page turn opens with **385–408 ms** because `Backdrop::ensure` blurs the arriving page's
+photograph inside that frame — the blur itself is 259.384 ms, 1688.7 ns/px, 6.7× rasterizing a whole page — and the
+run that turns to the page with `backdrop: None` opens at 56 ms, with the wake 380.9 ms cold against 28.29 ms warm
+as the second witness. And while a page is in motion the clipped rects buy nothing: an area that costs 1.252 ms
+statically animates at 46.97 ms a tick, and the areas' own sums exceed the whole page on all three pages. What
+costs a frame is **soft edges over photographs** — `fill_rrect_soft` 862.4 ns/px, `scrim` 634.8, a photo `blit`
+582.5, against 158.8 for the `glass` composite they serve. `docs/21-an-inventory-of-motion-and-the-400-ms-first-tick.md`;
+nothing in its fix list is implemented yet, and `lucina-glass` is where two of the three items live.
+
 ---
 
 ## TL;DR for an agent
@@ -426,6 +443,7 @@ not work here** (`docs/15-360-dp-and-a-glass-that-goes-dark-by-itself.md`).
 | `docs/18-the-average-was-the-bug.md` | the animation benchmark: what an average hides, `FRAME_BUCKETS`/`ms_worst`/`over`, the rest / wiggle / swipe passes with one panel at a time, the blend tables and the finger-wide dirtiness and the bytes-per-frame fixes, the serial 17/18/19 table, the run that had to be thrown away, and what is still slow |
 | `docs/19-a-test-suite-that-runs-on-the-phone.md` | `lucina-apptest`: the sixteen-verb suite language and the runner that executes it **on the handset**, the three refusals (no flash name, settings-only writes, `execve` not a shell), the report that keeps going and names its basis, the four suites and what the phone answered, and the four things it found — including that the panel's `frames` are loop ticks and a watched case gets no report at all |
 | `docs/20-the-second-lamp-and-the-turn-made-of-copies.md` | serials 20–22: the keypad lamp as a **second PMIC channel** (`255`/`255` awake, `0`/`0` after standby) and the blank that reaches neither a second time, the panel's report reborn as a 5 s/60 s window with `ticks`/`dark`/`drew` — which is why every `fps` in `docs/14`–`docs/18` is a tick rate — the page turn composed with row copies instead of `blit` (4.1–4.6 fps → 18.4–22.2, 200.36–236.22 ms → 36.24/37.96/44.39, four decorations costing 155 ms given up), the `--panel-parts` tables that name what is left, the four defects the suite had and the handset caught, serial 22's digests and unchanged previews, and the Cortex-A5 that always had an FPU |
+| `docs/21-an-inventory-of-motion-and-the-400-ms-first-tick.md` | `--panel-anims`: twelve animated elements, a page turn, a wake and the update card, each fired by its real gesture and timed tick by tick through the panel's own `Composer::frame` — the build page nearly fits a 33 ms tick (26.28–32.74 ms) and every agenda and notification element does not (39.07–52.16 ms, 9–13 fps); **at rest nothing repaints** (16/16 idle tails, 0 px of `EveryFrame` areas); a turn's first tick is **385–408 ms of `Backdrop::ensure` blur** (259.384 ms, 1688.7 ns/px, 6.7× a whole page), which is why the turn into the page with `backdrop: None` opens at 56 ms and why the wake is 380.9 ms cold against 28.29 warm; and a frame **in motion is a whole page** (an area costing 1.252 ms animating at 46.97 ms a tick, areas' sums above the page on all three), so the lever is soft edges over photographs — 862.4 ns/px of shadow, 634.8 of scrim, 582.5 of photo blit — not another rect |
 | `boot-logs/lucina-lcd.png` | the panel's contents, rendered from a `/dev/fb0` read-back over the WLAN — a render, not a photograph |
 | `tools/` | root exploit, dumper, OTA signer, build script |
 | `firmware/` | boot.bin, recovery.bin, zImage, Image.raw, ramdisk, MANIFEST, SHA256SUMS |

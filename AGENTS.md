@@ -248,6 +248,18 @@ that is how the serial 17/18/19 table was produced.
   fixed by another composition trick in `lucina-app-glass`. One correction for anyone reasoning about this board:
   `/proc/cpuinfo` reads `CPU part : 0xc05` with `vfp edsp thumbee neon vfpv3`, so the Cortex-A5 **has** a
   floating-point unit — software-float fixes are the wrong target, and "ARM76" is not this chip.
+* **Every animated element is priced, and two facts change what a next step may assume**:
+  `docs/21-an-inventory-of-motion-and-the-400-ms-first-tick.md` (`--panel-anims`, twelve elements plus a turn, a wake
+  and the card, through the panel's own `Composer::frame`). **At rest nothing repaints** — 16/16 idle tails, 0 px of
+  `EveryFrame` areas, `0 of the 6 frames drew, 0.00 ms` in a dark window — so never chase standby or the dirty-region
+  hash for lag: it is in motion only. **A turn's first tick is a blur**: `Backdrop::ensure` makes a page's photograph
+  *and* its blurred copy (259.384 ms, 1688.7 ns/px — 6.7× a whole page raster) inside that frame, which is where the
+  385–408 ms opening tick and the 380.9 ms cold wake come from (28.29 ms warm, and the one turn that enters a page
+  with `backdrop: None` opens at 56 ms); fix it by baking before the frame, not by drawing less. **While a page moves,
+  a frame is a whole page**: an area costing 1.252 ms statically animates at 46.97 ms a tick, and the areas' sums are
+  above the page on all three — so do not propose another rect-precision fix; the cost is `fill_rrect_soft` (862.4
+  ns/px), `scrim` (634.8) and a photograph `blit` (582.5), against 158.8 for `glass` and 133.8 for an opaque fill.
+  The figures are host-path with no framebuffer, so add the 6.47–7.39 ms write and read them as ±15%.
 * **An install can leave the handset with no UI, and `reboot` will not fix it from here.** Serial 23 (`docs/20`
   § 20.5) is the evidence: `lucina-appupdate push --install` replaces the binary and reports `no supervised try left,
   reboot to pick it up`, because `init.sh` gives the panel three tries *per boot* and a long-lived boot may have spent
