@@ -158,8 +158,9 @@ claim is about a slide.
 ## 20.4 What the suite got wrong, and the handset caught
 
 Running the rewritten glass suite on the phone found four defects, and the handset — not a host test — is what caught
-each one. All four are ways for a green line to mean something other than what it says, which is the only class of bug
-a test suite is obliged to hunt.
+each one. A fifth appeared only when the suite was run a *second* time, against the next binary (§ 20.5). All five are
+ways for a green line to mean something other than what it says, which is the only class of bug a test suite is
+obliged to hunt.
 
 * **A `panel` step answered itself from before the case.** The standby case blanked the glass, proved both lamps at
   `0`, then asked for `dark >= 400` — and was handed the last *lit* window, written a minute earlier: 152 ticks, 0
@@ -188,14 +189,39 @@ a test suite is obliged to hunt.
   never been run: it failed at the filter check, not at the handset. A command printed in a document is a claim that
   nobody has executed until something executes it, and this defect is the reason `docs/19` § 19.6's recipe should now
   be re-run rather than trusted.
+* **A case that passed only on an idle phone.** *a touch reaches the glass* asserted `screen on by input` after
+  injecting a touch — but never darkened the glass first. Against serial 22 it passed because the handset had stood
+  unused long enough between cases for standby to blank it; minutes later, started from a lit phone, the same case
+  failed, because there was no wake to observe. The suite was green and the case was not a test. It now writes
+  `screen-off 1` itself, proves the lamp at `255`, waits out the blank, proves `0`, and only then touches — 12 steps.
+  **Four of the five defects were found by running the suite; the fifth was found by running it twice**, which is the
+  only reason anyone learns that an assertion depends on the room.
 
-What the suite says now, on the handset, with all four defects fixed:
+What the suite says on the handset, with the first four defects fixed (serial 22):
 
 | suite | result |
 |---|---|
 | `startim1-glass.suite` (12 cases) | 11 pass, 1 fail — 77 steps in 171 s; the failure was *a settled page holds its tick* reading the wake window |
 | same case, re-run alone | `startim1-glass: 1 cases, 6 steps in 13 s -- 1 pass` (152 ticks, 1 drew, 746 px/frame, 0.17 ms write) |
 | `TEMPLATE.suite` (10 cases) | 8 pass, 1 known-fail, 1 skip — 37 steps in 7 s |
+
+And against serial 23, with the fifth case fix in place, the first fully green release run:
+
+| suite | result |
+|---|---|
+| `startim1-glass.suite` (12 cases) | **12 pass, 0 fail, 0 skipped — 84 steps in 254 s** |
+
+Three report windows out of that run are the numbers the release stands on:
+
+| window | what the panel said |
+|---|---|
+| standby, 60 s dark | `151 frames of 700 ticks at 2.5 fps (549 dark)`, `0 px/frame`, `drew 0` |
+| a run of page turns | `112 frames of 112 ticks at 22.3 fps`, `152408 px/frame (99.2% of a page)`, `36.3 ms drawing + 6.28 ms writing`, `85 of 112 that drew missed the deadline`, `worst 88.1 ms` |
+| a settled page | `152 frames of 152 ticks at 30.2 fps`, `0 px/frame`, `drew 0`, `0 ms drawing + 0 ms writing` |
+
+The last line is the one that closes a question the earlier releases left open: a page with nothing to repaint costs
+the loop *nothing* — 152 ticks in five seconds, zero bytes to `/dev/fb0` — so the ceiling during a turn is the raster,
+and not the loop hunting for work it does not need.
 
 So the glass suite is green against serial 22 apart from the one case whose threshold was wrong, and that case passes
 once it asks about rest instead of about the two seconds after a keypress — which is the difference between a failing
@@ -220,6 +246,41 @@ change; here it is doing a different job, because a slide is the one thing a pre
 render certifies is that the fix stayed in the motion and never leaked into the picture, and the motion is certified
 separately by the storm case in § 20.3.
 
+**An hour later the handset runs serial 23**, and it is on the record because of what the install did rather than what
+it changed. The change was one sentence: `screen-off` holding `0` — the never value — was logged as
+`dark after 0 s idle`, which reads as instant black while the same number is described as `never dark` two functions
+away. The fix is a branch, and it shipped as 3,177,064 B `sha256:36bc31970880fd2d1d8fe4a8c199205ae19f37885c6c5ec850f6b2247608e727`
+(bundle `sha256:bd1082645a18c55cc07f63d0f57e4a3b100029749f699561e4dfcf0cff6ead70`, `serial 23 (from 22)`), verified on
+the running phone: `echo 0 > /data/lucina/settings/screen-off` logs `panel: dark never`, `echo 1` logs
+`panel: dark after 60 s idle`.
+
+What the install exposed is the update system's real failure mode — **and it is not a new discovery, which is the
+sharper version of the same sentence.** `docs/14` § 14.6 already recorded this exact state on this handset, nine
+releases earlier: `restart lucina-app-glass pid 20355: no supervised try left, reboot to pick it up`, the three tries
+spent by earlier installs, the panel started by hand under `setsid`. What serial 23 adds is that the state was reached
+through the *supported* path — `push --install` returning success while saying the words out loud — and that the
+documented recovery was not applied to the updater between the two events. It is worse than a bad bundle: a bundle that
+fails verification is refused; a bundle that installs successfully on a boot with no supervised tries left *succeeds and
+takes the screen away*, and cannot even be recovered by rebooting from here — `reboot` over the wire returns cleanly
+and changes nothing, as `/proc/uptime` reading `58610.85` seconds afterwards proves. This time the updater said it
+itself — `restart lucina-app-glass pid 5103: no supervised try left, reboot to pick it up` — and then left the handset
+with no UI: no process, dark glass, the log ending at `update card -> #23, 1 files, waiting for the tap`.
+
+The recovery is `init.sh`'s own line run by hand, and it is written down because it is the only one that works over
+the wire:
+
+```sh
+setsid env LUCINA_FONT_DIR=/data/lucina/fonts /data/lucina/apps/lucina-app-glass --panel /dev/fb0 \
+    >> /data/lucina/logs/panel.log 2>&1 < /dev/null &
+```
+
+`/bin/setsid` is what makes it survive the session — the same reason `docs/14` § 14.6 restarts a timed panel with
+`setsid` rather than with `&`, and there is no `nohup` to reach for on this ramdisk. Started that way it came back as
+pid 10650 — `first frame 579.19 ms after open`, then a 5 s window at 26.8 fps with 45 of 134 ticks drawing, both lamps
+at 255. What is *not* proven by this release is the ordinary case: an install landing on a boot that still has its
+three tries. The updater should take the restart into its own hands instead of relying on that budget, and until it
+does, `previous/` plus a hand-started panel is the rollback plan.
+
 ## 20.6 What this release corrects in the earlier documents
 
 * **The board has a floating-point unit.** `/proc/cpuinfo` on the running Diana says
@@ -236,11 +297,11 @@ separately by the storm case in § 20.3.
 * **"ARM76" is not this chip.** The name reached the bring-up record from the vendor's `arch_armv7_msm7x27` machine
   line rather than from the CPU, in five places, and it is wrong: ARM76 is an ARMv5-era in-order core with no NEON and
   no VFP, while MSM7627A's part `0xc05` is ARMv7. No document in this repo uses it — `docs/01-device.md` records the
-  Cortex-A5 and `docs/05-lucinaos.md` reads the same `midr` part off the running kernel — but the sentences that were
-  written under that name ("the loop asks for 33 ms between frames and does not get it", "one process on one handset …
-  on a single ARM76", "the 1.5 MB saving costs about 1.3 fps on the one ARM76 core") are true whatever the core is
-  called, so no measurement in them changes. What has to change is anyone's plan to match a build to the name instead
-  of to `/proc/cpuinfo`.
+  Cortex-A5 and reads `CPU id 410fc051` off the running kernel, whose part nibbles are the same `0xc05` — but the
+  sentences that were written under that name ("the loop asks for 33 ms between frames and does not get it", "one
+  process on one handset … on a single ARM76", "the 1.5 MB saving costs about 1.3 fps on the one ARM76 core") are true
+  whatever the core is called, so no measurement in them changes. What has to change is anyone's plan to match a build
+  to the name instead of to `/proc/cpuinfo`.
 * **`fps` is a tick rate, and the earlier documents are left as published.** Stated in full in § 20.2, because it
   reaches back through `docs/14`, `docs/15`, `docs/16`, `docs/17` and `docs/18`: their frame counts include ticks that
   drew nothing, their serial-to-serial comparisons are still valid as comparisons, and `drew` is the counter that
@@ -253,13 +314,25 @@ separately by the storm case in § 20.3.
 * **Two of `docs/19`'s parked cases are un-parked**, and one of its rules (§ 19.4, two blocks make a window) no
   longer describes the reader. `docs/19` § 19.7's "no `panel` number is green on the handset yet" is now history, and
   § 20.4 is the account of what the numbers said when they arrived.
+* **A premise that ran through the earlier releases is false.** `docs/15` § 15.7 and `docs/14` § 14.6 both treat a
+  reboot as the thing that puts supervision back — the panel started over SSH "also has three tries and will not
+  survive a reboot", which was written as a temporary cost, and `docs/14` asks the owner to name `boot` so a
+  supervised re-launch can be exercised. Serial 23 showed that `reboot` on this handset returns cleanly and does not
+  reboot (`/proc/uptime` `58610.85` s afterwards), so the hand-started panel is not a deviation to be washed out by
+  the next restart; it is the standing state, and supervision across a real restart has never been observed on this
+  installation. `docs/14` § 14.6 also recorded this release's install failure nine releases earlier, under the same
+  words — which is the part of § 20.5 that a reader who has been here before should not have to discover twice.
 
 ## 20.7 Not claimed
 
-* **One handset, one afternoon.** The suite's pass means the numbers held on this device on 2026-12-06. No automated
-  re-run per release exists yet; `docs/19` § 19.6's recipe is the manual path, and `/data` holds 46 MB free against
-  about 104 MB of staged bundles that nobody has pruned — so the harness that measures the phone is itself filling
-  it.
+* **One handset, one afternoon.** The suite's pass means the numbers held on this device on 2026-12-06, and it is now
+  two runs of the same twelve cases — which is how the fifth defect in § 20.4 was found. No automated re-run per
+  release exists yet; `docs/19` § 19.6's recipe is the manual path, and `/data` holds 43,548 KiB free against about
+  104 MB of staged bundles that nobody has pruned — so the harness that measures the phone is itself filling it.
+* **The green run is on a panel that a person started.** Serial 23 reached the glass through § 20.5's hand-run
+  `setsid` line, not through `/init`, so what those twelve cases prove is the binary and the loop, not the boot. The
+  case named *exactly one panel is running* is the guard that keeps that honest: it fails if a second copy is drawing
+  underneath, and it passes only for `/data/lucina/apps/lucina-app-glass`.
 * **No frame is proven to have reached the panel.** There is still no vsync to time against (`docs/14` § 14.1) and
   the kernel's `fb0/blank` reads empty (`docs/15` § 15.1), so every figure here remains the app's own account of the
   work it did and not of what the glass showed. `worst 110.8–165.7 ms` is the worst *measured draw*, and the first

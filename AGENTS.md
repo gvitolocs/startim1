@@ -144,7 +144,7 @@ Benchmark the panel — one panel at a time, and never believe a frame-rate aver
 ```sh
 /data/lucina/apps/lucina-app-glass --panel /dev/fb0 --screen-off 0    # standby must not dim a measurement
 /tmp/lucina-sendkeys --dev /dev/input/event1 --gap 30                 # 380 touchmoves (wiggle), 5 swipes (swipe)
-ssh root@<handset> 'pgrep -f lucina-app-glass'                        # exactly one pid, printed beside the run
+ssh root@<handset> 'for p in /proc/[0-9]*; do [ -e "$p/exe" ] || continue; case $(readlink "$p/exe") in *app-glass) basename $p;; esac; done'   # exactly one pid
 ```
 Three passes: **rest** (15 s untouched), **wiggle** (one press plus 380 `touchmove`s across the action row — pointer
 motion, no page turn), **swipe** (5 full-width swipes alternating direction, 18 s). The report line is a distribution
@@ -153,8 +153,9 @@ deadline) — counting only frames that **drew**, and never `--verify` frames, b
 that would swamp the histogram and look like stutter (`docs/18-the-average-was-the-bug.md` § 18.1). Two traps, both
 measured the hard way. **A second panel on the handset invalidates every number**: the first run of this benchmark was
 discarded because a `kill` was typed outside the `ssh '…'` quotes, killing host PIDs and leaving the supervisor and its
-panel drawing underneath the binary under test (§ 18.9 — hence the `pgrep` in the same command, and the script taking
-the binary and the log directory as arguments so an A/B cannot share a directory). And **`worst` is not smoothness**:
+panel drawing underneath the binary under test (§ 18.9 — hence the running-panel check in the same command, and the
+script taking the binary and the log directory as arguments so an A/B cannot share a directory; that check is
+`ls -l /proc/[0-9]*/exe | grep -c app-glass`, because **this image has no `pgrep`**). And **`worst` is not smoothness**:
 the ~400 ms frame in every pass is the first paint building the blurred backdrop (`first frame 563–578 ms after
 open`), and the swipe outliers of 515–1382 ms are a turn to a screen whose plates were never built (§ 18.12). To
 compare serials without a rebuild, the earlier bundles are still in `/data/lucina/update/staged/` on the handset —
@@ -247,3 +248,11 @@ that is how the serial 17/18/19 table was produced.
   fixed by another composition trick in `lucina-app-glass`. One correction for anyone reasoning about this board:
   `/proc/cpuinfo` reads `CPU part : 0xc05` with `vfp edsp thumbee neon vfpv3`, so the Cortex-A5 **has** a
   floating-point unit — software-float fixes are the wrong target, and "ARM76" is not this chip.
+* **An install can leave the handset with no UI, and `reboot` will not fix it from here.** Serial 23 (`docs/20`
+  § 20.5) is the evidence: `lucina-appupdate push --install` replaces the binary and reports `no supervised try left,
+  reboot to pick it up`, because `init.sh` gives the panel three tries *per boot* and a long-lived boot may have spent
+  them; the install succeeded and the glass stayed dark with no process to wake it. Issuing `reboot` over the wire
+  returns cleanly and does nothing — `/proc/uptime` kept counting from the same boot. So after any install, prove the
+  panel is running (`/proc/*/exe` links; `pgrep` is absent) and, if it is not, start it with `init.sh`'s own line under
+  `setsid`. Do not describe an install as live from the state file alone: the state file records what is on the flash
+  of `/data`, not what is on the glass.

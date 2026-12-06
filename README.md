@@ -144,6 +144,20 @@ the "no FPU" explanation it replaced is in the private bring-up record, not in t
 22.4 → 2.7 ns/px measurement stands and the core's name is not the reason.
 `docs/20-the-second-lamp-and-the-turn-made-of-copies.md`.
 
+**As of 2026-12-06 16:20 the handset runs serial 23, and the interesting part is how it got there.** The change was
+one log sentence — `screen-off` holding `0` is the *never* value, and it was being printed as `dark after 0 s idle`
+next to a `status()` that says `never dark` for the same number. The install then exposed the update system's real
+failure mode: `lucina-appupdate push --install` replaced the binary and reported `no supervised try left, reboot to
+pick it up`, because `/init` gives the panel three tries *per boot* and this boot had spent them, so a successful
+install left a dark glass and no UI process; and `reboot` over the wire returns cleanly without rebooting
+(`/proc/uptime` read `58610.85` s afterwards). Recovery is `init.sh`'s own line under `setsid`, which is what the panel
+is running under now — 3,177,064 B `sha256:36bc31970880fd2d1d8fe4a8c199205ae19f37885c6c5ec850f6b2247608e727`, first
+frame 579.19 ms after open, 26.8 fps with 45 of 134 ticks drawing. Running the suite a second time also caught its
+fifth defect: *a touch reaches the glass* asserted a wake without ever darkening the glass, so it passed on an idle
+phone and failed on a used one. It puts the glass down first now, and a state file is no longer treated as proof that
+anything is on the screen. Against this binary the glass suite ran `12 cases, 84 steps in 254 s -- 12 pass` — twelve
+cases, none skipped, the first fully green run — and `docs/20` § 20.4 prints the three report windows it measured.
+
 ---
 
 ## TL;DR for an agent
