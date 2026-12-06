@@ -38,8 +38,9 @@ flash is recoverable without hands.
 
 **As of 2026-12-06 04:35 the handset is running as a phone, not as a shell.** `userdata` (`mtd12`) is UBIFS mounted
 at `/data` — the one thing that survives a reboot, since the ARMv7 musl root is a ~13 MB ramdisk the kernel unpacks
-afresh every boot — and Diana's own UI runs on `/dev/fb0` out of it: 320x480 px = 480x720 dp at 0.667 px/dp, first
-frame 1454.8 ms after open, **6.5 fps raised to 25.8–29.7 fps** by a retained canvas with dirty-area tracking and by
+afresh every boot — and Diana's own UI runs on `/dev/fb0` out of it: 320x480 px = 480x720 dp at 0.667 px/dp (360x540
+dp at 0.889 px/dp since serial 14, `docs/15-360-dp-and-a-glass-that-goes-dark-by-itself.md`), first frame 1454.8 ms
+after open, **6.5 fps raised to 25.8–29.7 fps** by a retained canvas with dirty-area tracking and by
 making the 33 ms tick a deadline (`docs/14-from-6-5-to-29-7-frames-per-second.md`; there is no vsync on this panel, so
 the loop's own tick is the frame clock). The touch path is proven on hardware from the receiving end of the socket,
 and an app update is installed **by a tap on the glass**: `panel: touch down at 240,642 dp, card took it` →
@@ -48,6 +49,19 @@ installs ran, three by tap and two over SSH, and **the updater never writes flas
 refuses any bundle member of `Kind::Partition` before a byte is written
 (`docs/13-an-app-update-system-that-never-writes-flash.md`). `docs/11-data-the-only-thing-that-survives.md` and
 `docs/12-diana-on-the-glass.md` carry the boot, the digitiser, and the six evdev rules the touch work produced.
+
+**As of 2026-12-06 10:30 the phone is drawn at its own size, and the glass goes dark by itself.** The panel's first
+line is now `panel: msmfb30_80301 320x480 at 16 bpp -> canvas 320x480 px = 360x540 dp at 0.889 px/dp`: `DESIGN_W` was
+480.0 — a *large* window class, on a phone — and is 360.0, with fewer elements per screen, so every element is a third
+bigger in the hand with no widget changed. Idleness is decided by the existing proved `lucina-standby` state machine
+through a new seam, `crates/lucina-app-glass/src/screen.rs`, which writes `/sys/class/graphics/fb0/blank` (`4` = lcd
+off, `0` = lcd on; **not** `FBIOBLANK`, because opening and the last close of `/dev/fb0` are themselves lcd events on
+this driver) after `--screen-off <minutes>`, default 1. At rest the panel draws and writes nothing: **0/2400 idle
+frames became 1754/1800**, 28.80 ms → 1.22 ms of drawing a frame, 8.1 → 29.1 fps lit. And the mechanism
+`docs/14-from-6-5-to-29-7-frames-per-second.md` § 14.2 assumed made partial writes safe does not exist here:
+**`FBIOPAN_DISPLAY` returns `EINVAL`** even though the driver reports three pages of 480 lines and `ypanstep 1`. Both
+changes shipped as serials 14 and 15 through the same updater — into `/data`, no partition written.
+`docs/15-360-dp-and-a-glass-that-goes-dark-by-itself.md`.
 
 ---
 
@@ -82,6 +96,11 @@ refuses any bundle member of `Kind::Partition` before a byte is written
    bundle carrying a partition member (`docs/13-an-app-update-system-that-never-writes-flash.md`). Touch is injected
    with `lucina-sendkeys --echo`, because a write to `/dev/input/event1` returning success proves nothing
    (`docs/12-diana-on-the-glass.md` § 12.5).
+9. The panel is a **360 dp phone** (`320x480 px = 360x540 dp at 0.889 px/dp`) and it darkens the glass itself by
+   writing `/sys/class/graphics/fb0/blank` — `4` off, `0` on, `--screen-off <minutes>`, default 1. Do not use
+   `FBIOBLANK` (open and last close of `/dev/fb0` are themselves lcd events) and do not plan around page flipping:
+   `FBIOPAN_DISPLAY` returns `EINVAL` on this kernel (`docs/15-360-dp-and-a-glass-that-goes-dark-by-itself.md`
+   §§ 15.1, 15.5).
 
 ---
 
@@ -205,7 +224,8 @@ Three things the earlier sections could only plan are now measured on the runnin
 — `userdata` as UBIFS at `/data`, holding the apps, the fonts, the node key, the panel log and the update state, with
 a marker re-hashed byte-identically across three cold boots (`docs/11-data-the-only-thing-that-survives.md`; getting
 it mounted cost three flashes and one character, a space where `/proc/mtd` has a colon). **A UI that is Diana's own**
-— `lucina-app-glass --panel` painting the phone layout on `/dev/fb0` at 480 x 720 dp, and the host and the armv7
+— `lucina-app-glass --panel` painting the phone layout on `/dev/fb0` at 480 x 720 dp (360 x 540 dp since serial 14,
+`docs/15-360-dp-and-a-glass-that-goes-dark-by-itself.md`), and the host and the armv7
 build rendering byte-identical PNGs, so what was reviewed on a laptop is what the glass gets
 (`docs/12-diana-on-the-glass.md`, whose six evdev rules are the part worth reading). **An update path a person can
 tap** — `crates/lucina-appupdate`, signed records on the project's existing key (`1917f5ee6197c1fd`), bundles pushed
@@ -214,6 +234,10 @@ over SSH and installed either by the tap or by us, `apps/previous/` as the rollb
 from 6.5 fps to 25.8–29.7 in the same sitting, for the two reasons in
 `docs/14-from-6-5-to-29-7-frames-per-second.md`: a whole page was being rasterised, and the loop slept 33 ms *after*
 the work instead of inside it.
+
+The same screen the next morning: **360 dp with fewer elements, an idle glass that blanks itself through
+`/sys/class/graphics/fb0/blank`, 1754/1800 frames that draw and write nothing, and no page flipping — the ioctl does
+not work here** (`docs/15-360-dp-and-a-glass-that-goes-dark-by-itself.md`).
 
 ## What does NOT work (do not retry)
 
@@ -260,6 +284,15 @@ the work instead of inside it.
 * **The GPU as a way to a faster screen**: no 2D engine on the a2xx generation, `/dev/kgsl-3d0` opens and `read()`
   blocks, and there is no proven route from it to the panel buffer. ~30 fps is the ceiling of the CPU raster
   (`docs/14-from-6-5-to-29-7-frames-per-second.md` § 14.1).
+* **Panning or page-flipping the framebuffer**: `FBIOPAN_DISPLAY` returns `EINVAL` on this kernel even though the
+  driver reports `ypanstep 1 xpanstep 1 virtual 1440 lines -> 3 pages of 480`, so partial writes go into the visible
+  page and no flip makes them safe (`docs/15-360-dp-and-a-glass-that-goes-dark-by-itself.md` § 15.5, correcting
+  `docs/14` § 14.2).
+* **Dimming the panel**: `/sys/class/backlight` does not exist, and `/sys/class/leds/lcd-backlight/brightness` accepts
+  writes and keeps them and changes nothing on the glass. Off and on are available, by writing
+  `/sys/class/graphics/fb0/blank` (`4` then `0`) — and that node **reads back empty**, so `cat` is not evidence of
+  anything, and `FBIOBLANK` must not be used because opening and the last close of `/dev/fb0` are themselves lcd
+  events (`docs/15-360-dp-and-a-glass-that-goes-dark-by-itself.md` § 15.1).
 
 
 ## Layout
@@ -281,6 +314,7 @@ the work instead of inside it.
 | `docs/12-diana-on-the-glass.md` | Diana's own UI on `/dev/fb0` (density, identical renders on both machines), the slot-less digitiser, the six measured evdev rules, and the two framing defects they exposed |
 | `docs/13-an-app-update-system-that-never-writes-flash.md` | `lucina-appupdate`: the verbs, the Partition refusal, the signing and the 23-character name gate, the atomic replacement path, the install that killed itself, five installs including three by tap, and the `EPIPE` abort |
 | `docs/14-from-6-5-to-29-7-frames-per-second.md` | the frame-rate work: no vsync, the raster was the cost, the retained canvas and the deadline tick, the load it buys, and the two reports that turned out to be false |
+| `docs/15-360-dp-and-a-glass-that-goes-dark-by-itself.md` | the phone drawn at 360 dp with fewer elements, `lucina-standby` wired to the glass through `/sys/class/graphics/fb0/blank`, the idle frames that now draw and write nothing, and the `FBIOPAN_DISPLAY` claim that turned out to be false |
 | `boot-logs/lucina-lcd.png` | the panel's contents, rendered from a `/dev/fb0` read-back over the WLAN — a render, not a photograph |
 | `tools/` | root exploit, dumper, OTA signer, build script |
 | `firmware/` | boot.bin, recovery.bin, zImage, Image.raw, ramdisk, MANIFEST, SHA256SUMS |

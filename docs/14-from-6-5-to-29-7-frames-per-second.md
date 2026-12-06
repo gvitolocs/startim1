@@ -49,6 +49,11 @@ Panning (`FBIOPAN_DISPLAY`, the three pages of 307,200 B that `docs/08` § 8.1 e
 writes *safe* without a vsync: a partial write into the visible page would show a torn frame, so the draw goes to the
 off-screen page and the y-offset is panned.
 
+**Corrected 2026-12-06: nothing does that on this handset.** `FBIOPAN_DISPLAY` returns `EINVAL` (os error 22) even
+though the driver reports `ypanstep 1 xpanstep 1 virtual 1440 lines -> 3 pages of 480`, so every partial write
+measured here went into the **visible** page, with no vsync and no flip. See
+`docs/15-360-dp-and-a-glass-that-goes-dark-by-itself.md` § 15.5 for the log lines and for what that leaves unproven.
+
 ## 14.3 13.8% of a page, and still only 14.4 fps
 
 The first version of that went onto the glass through `docs/13`'s update system (`state: serial 3 (from 1)`), and the
@@ -83,7 +88,9 @@ The lifetime average is dragged down by the 679.6 ms first frame; **the steady-s
 frames 300→600 took 10.9 s (27.5 fps) and 600→900 took 10.1 s (**29.7 fps**) — 33.7 ms and 33.7 ms, i.e. the 33 ms
 tick, held. Raster is 11.7% of a page and the write is 5.6% of the frame, which closes § 14.2: the only thing left
 between this screen and a faster one is the drawing of the areas themselves. No `panel: no panning here` line appears
-anywhere in the log, so panning stayed active for the whole run, and `install` exited 0.
+anywhere in the log, so panning stayed active for the whole run, and `install` exited 0. **(Retracted 2026-12-06:
+`FBIOPAN_DISPLAY` was measured failing with `EINVAL` on the handset, so that silence in a log proved nothing —
+`docs/15-360-dp-and-a-glass-that-goes-dark-by-itself.md` § 15.5.)**
 
 It was left running to see whether anything drifts. It does not: **7800 frames in 272.7 s (28.6 fps)**, every
 300-frame window between 10.2 and 10.8 s, no `no page at …` line, and no non-zero `verify` count in the whole log —

@@ -31,6 +31,14 @@ Directives for AI agents working on this repo. Read `README.md` first; details i
    and `install` alike, before a byte is written; its only writes are under `/data/lucina` and markers in
    `/run/lucina` (`docs/13-an-app-update-system-that-never-writes-flash.md` § 13.1). Its exit codes are part of the
    contract: 0 did what was asked, 1 refused, 3 nothing is pending.
+9. **The screen is darkened by writing `/sys/class/graphics/fb0/blank` — `4` = lcd off, `0` = lcd on — and by nothing
+   else.** `FBIOBLANK` is deliberately not used: opening `/dev/fb0` and the last close of it are themselves `lcd_on` /
+   `lcd_off` events, so the ioctl fights the panel's own handle and blanks the glass when a process exits. The node
+   **reads back empty**, so state is kept by writing, not by `cat`; there is no backlight (`/sys/class/backlight` does
+   not exist, and `lcd-backlight/brightness` writes change nothing). And **there is no page flipping on this kernel**:
+   `FBIOPAN_DISPLAY` returns `EINVAL` although the driver reports three pages of 480 lines and `ypanstep 1`, so no code
+   or plan may assume a flip makes a partial write safe
+   (`docs/15-360-dp-and-a-glass-that-goes-dark-by-itself.md` §§ 15.1, 15.5; corrects `docs/14` § 14.2).
 
 ## Quick recipes
 
@@ -77,7 +85,10 @@ dd of=/dev/fb0 bs=307200 count=3 < image-565.raw     # 320x480 RGB565 LE, 3 page
 setsid sh -c 'exec > /dev/fb0 2>/dev/null < /dev/null; while :; do sleep 3600; done' &
 ```
 Without the second line the panel goes dark: `msm_fb` runs `mipi_hx8357_lcd_off` when the last opener closes the
-device, and `blank`, `state` and the backlight attribute all still read as if nothing happened.
+device, and `blank`, `state` and the backlight attribute all still read as if nothing happened. To darken it
+deliberately, without disturbing whoever holds `/dev/fb0`, write the sysfs node — `echo 4 > /sys/class/graphics/fb0/blank`
+(lcd off, 160 ms) and `echo 0` (ili9487 reset + lcd on, 430 ms) — never `FBIOBLANK`, and never believe a `cat` of it
+(`docs/15-360-dp-and-a-glass-that-goes-dark-by-itself.md` § 15.1).
 
 Update the apps in `/data` (never a partition; `docs/13` for the guards and the verbs):
 ```sh
@@ -87,7 +98,9 @@ lucina-appupdate push --ssh root@<handset> out/diana-N.star1     # hashes on the
 lucina-appupdate status                                          # 0 did it, 1 refused, 3 nothing pending
 ```
 `push` is `ssh 'cat > file'` because there is no sftp/scp subsystem; `--remote-bin` is run, never replaced. The tap
-route is the same staged bundle: the glass card takes a touch at **device** px 160,428 (= 240,642 dp).
+route is the same staged bundle: the glass card took a touch at **device** px 160,428 (= 240,642 dp) on the serial-13
+build, whose k was 0.667 — since serial 14 the page is 360 dp at 0.889 px/dp, so re-measure a coordinate before
+trusting the dp side of it (`docs/15-360-dp-and-a-glass-that-goes-dark-by-itself.md` § 15.2).
 
 Inject a touch, and read it back from the receiving end (`docs/12` § 12.5 — an `Ok` write proves nothing). Built from
 `crates/lucina-app/src/bin/lucina-sendkeys.rs` for armv7, copied in the same way as any file (`ssh root@… 'cat >
@@ -118,7 +131,8 @@ Inject a touch, and read it back from the receiving end (`docs/12` § 12.5 — a
 * The data area and the boot that mounts it: `docs/11-data-the-only-thing-that-survives.md` (UBIFS on `userdata`,
   the marker byte-identical across three cold boots, the apps and their profiles, the `/proc/mtd` colon bug and the
   race diagnosis that was wrong, the working unaided boot).
-* The glass and the finger: `docs/12-diana-on-the-glass.md` (density 480 dp wide at 0.667 px/dp and why; the
+* The glass and the finger: `docs/12-diana-on-the-glass.md` (density 480 dp wide at 0.667 px/dp and why — superseded
+  by 360 dp at 0.889 px/dp since serial 14, `docs/15` § 15.2; the
   byte-identical host/handset renders; `event1 ms-msg20xx`, `EV=9`, slot-less MT, 16-byte records; **the six evdev
   rules**; the sticky-axis and latched-`tracking` defects and the tests that hold them; device px vs dp).
 * Updates: `docs/13-an-app-update-system-that-never-writes-flash.md` (verbs and exit codes, the `Kind::Partition`
@@ -127,4 +141,9 @@ Inject a touch, and read it back from the receiving end (`docs/12` § 12.5 — a
   tap, the `EPIPE` `Aborted`).
 * Frames: `docs/14-from-6-5-to-29-7-frames-per-second.md` (`FB_WAITFORVSYNC` absent and MIPI_DSI/MDP not ticking, so
   `TICK` is the frame clock; 5 ms of write against ~154 ms of raster; `regions.rs` and `pace()`; the load average it
-  costs; and why the GPU is not a route here).
+  costs; and why the GPU is not a route here. Its § 14.2 panning premise is **retracted** — see `docs/15` § 15.5).
+* The 360 dp phone and the dark glass: `docs/15-360-dp-and-a-glass-that-goes-dark-by-itself.md` (`DESIGN_W = 360.0`,
+  0.889 px/dp, `Stage::phone` with fewer elements; the `lucina-standby` seam in `screen.rs` and the three rules that
+  make it correct; `blank` takes `4` and `0` and reads back empty; the serial-13/14/15 measurement table, including
+  the two ways those numbers are easy to misread; `FBIOPAN_DISPLAY` = `EINVAL`; and what is explicitly not claimed —
+  motion still costs 25–45 ms a frame, and `/init` is not supervising the panel on this boot).

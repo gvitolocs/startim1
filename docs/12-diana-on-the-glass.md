@@ -45,6 +45,14 @@ Those are the boot-time figures from `docs/11` § 11.5, taken from `/data/lucina
 terminal. An earlier manual run reported 598 ms to the first frame and 7.1 fps; its log went to tmpfs and did not
 survive the reboot, so the reproducible numbers are these.
 
+**Superseded on 2026-12-06 by serial 14, which is why the table above no longer describes the running handset:**
+`DESIGN_W` is `360.0`, and the first line of every run is now
+`panel: msmfb30_80301 320x480 at 16 bpp -> canvas 320x480 px = 360x540 dp at 0.889 px/dp`. 480 dp is a *large* window
+class; the concept's own rule 13 has always said the Diana phone is 360 dp, compact, one column, and the panel was not
+obeying it. The fit was won by removing elements from the phone pages, not by shrinking them — see
+`docs/15-360-dp-and-a-glass-that-goes-dark-by-itself.md` §§ 15.2–15.3, which also gives the measured cost (28.80 ms →
+1.22 ms of drawing a frame, 8.1 → 29.1 fps).
+
 ## 12.3 The host and the handset draw the same bytes
 
 The strongest check here is not a screenshot. `--preview` runs the panel's own drawing code and writes a PNG without
@@ -143,7 +151,9 @@ Fixed by resetting `tracking` at `SYN_REPORT` and by the sticky axes, pinned by
 The panel's log speaks **dp**; `lucina-sendkeys touch:X,Y` takes **device pixels**. With k = 0.667 px/dp the
 conversion is 2/3, and getting it wrong is not an error, it is a contact at the edge of the screen: a touch sent to
 `240,642` — the update card's centre in dp — lands as `panel: touch down at 480,720 dp`, the ceiling of both axes,
-and `panel: … card left it`. The card's centre in the units the tool wants is **160,428**.
+and `panel: … card left it`. The card's centre in the units the tool wants is **160,428**. (**k is 0.889 since serial
+14**, so this 2/3 conversion is the serial-13 build's, and the dp figures in the log below are its page — the rule
+that the tool wants device pixels is unchanged, `docs/15` § 15.2.)
 
 With that straight, the tap that installed `docs/13`'s serial 13, logged by the panel with `--raw` (per-record
 tracing, off by default) so the reader can see both the records and what the framing made of them:
