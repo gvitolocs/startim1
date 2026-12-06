@@ -13,12 +13,16 @@ Directives for AI agents working on this repo. Read `README.md` first; details i
    only resets on reboot. Write halfwords in ascending value order, one boot per exploit run.
 4. Never touch `boot`, `system`, `EFS2`, `MIBIB`, `AMSS`, `APPSBL`, `OEMSBL*`, `QCSBL`, `SIM_SECURE`.
    The only partition this project may ever write is `recovery` (7,340,032 B) — and only with the owner's go-ahead.
-   `boot` was written once, on the owner's explicit instruction on 2026-12-05; that permission does not carry over.
+   `boot` was written on the owner's explicit instruction on 2026-12-05 (twice: the flashed update, and the
+   bootloader write that made it bootable); that permission does not carry over.
+   **Writes go through LK fastboot, never through Linux** — `nandwrite` from a running system exits 0 and leaves the
+   partition uncorrectable, and this kernel exposes no OOB ioctls to fix it
+   (`docs/10-the-flash-write-is-a-bootloader-job.md` §§ 10.2–10.4).
 5. The recovery's OTA signature check cannot be defeated with the AOSP test key. Do not retry it.
-6. Wi-Fi and the LCD are **RAM-only on purpose** (`docs/08-wifi-and-panel.md`). Read-only mounts of `system` and
-   `data` are fine; making either behaviour survive a reboot needs a rebuilt initramfs and a write, so ask. (As of
-   2026-12-05 evening that rebuild exists and brings up adb and the WLAN from `/init` — built, **not written**, and
-   never yet booted as PID 1; `docs/09-adb-and-the-two-channels.md`.)
+6. Wi-Fi and the LCD are now **durable in `boot`, as of 2026-12-05**: `/init` brings up the AR6003, associates, and
+   paints the splash on a cold boot with nothing set up beforehand (`docs/10` § 10.7). Before that they were
+   RAM-only by design (`docs/08-wifi-and-panel.md`), and the re-run script still works if you need it after a boot
+   where a block failed. `recovery` still holds the earlier build, deliberately.
 
 ## Quick recipes
 
@@ -40,9 +44,13 @@ Dump the NAND (as root): `tools/dump.rs` → `rustc --target armv7-unknown-linux
 
 Build and boot LucinaOS Phase 0: `scripts/pack-startim1.sh`, then
 `adb reboot bootloader && fastboot boot out/startim1/lucina-startim1.img`. **`adb reboot bootloader` is an Android
-route**: with Diana in `boot` there is no demonstrated software way into LK (no `/proc/sys/kernel/restart_cmd`, no
-`kexec` in the kernel image, no `PCOM_RESET` to boot-loader mode), so reach the boot loader by holding
-**Power + Volume Down** (`docs/09-adb-and-the-two-channels.md` § 9.7).
+route**: with Diana in `boot` there is no *deliberate* software way into LK from a healthy system (no
+`/proc/sys/kernel/restart_cmd`, no `kexec` in the kernel image, no `PCOM_RESET` to boot-loader mode), so reach the
+boot loader by holding **Power + Volume Down**. Measured exception: `reboot -f` (plain BusyBox `reboot` does nothing
+here) resets the handset, and if the partition LK tries to boot is unreadable it enters fastboot on its own
+(`docs/10-the-flash-write-is-a-bootloader-job.md` § 10.5). **Never write a NAND partition from Linux** —
+`nandwrite` exits 0 and leaves the pages uncorrectable, and this kernel has no OOB ioctls to repair it
+(`docs/10` §§ 10.2–10.4).
 
 Wi-Fi, RAM-only, re-run after every boot (prints the SSH address; the passphrase never lands in this repo):
 ```
@@ -77,7 +85,7 @@ device, and `blank`, `state` and the backlight attribute all still read as if no
   RNDIS host driver. Root is still SSH; adb is a `shell`-user channel.
 * adb and the live Wi-Fi bring-up: `docs/09-adb-and-the-two-channels.md` (the `283b:2054 → 2055` composition change,
   why an `adbd` that is *running* proves nothing while an open `/dev/android_adb` fd does, the `chown 1010` that the
-  vendor `wpa_supplicant` needs, and the fact that with Android gone there is **no software route into fastboot** —
-  LK takes Power + Volume Down).
+  vendor `wpa_supplicant` needs) and `docs/10-the-flash-write-is-a-bootloader-job.md` (the image on the flash, the
+  `nandwrite` ECC trap, and LK offering fastboot by itself when a boot partition cannot be read).
 * Panel and Wi-Fi: `docs/08-wifi-and-panel.md` (framebuffer geometry, RGB565, the lcd-off-on-last-close rule;
   AR6003 module order, the three ways this `wpa_supplicant` dies, why the address is static and changes each boot).

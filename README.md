@@ -22,8 +22,19 @@ ways this vendor `wpa_supplicant` crashes, and the reason a correct framebuffer 
 under Diana (`uid=2000`, `283b:2055`, push/pull verified), because macOS has no RNDIS host driver and the cable's SSH
 is unreachable from that host — `adb` no longer "sees nothing", it sees a second shell.** See `docs/05-lucinaos.md`
 and, for the device-mode USB result and the write-back bug that hid it, `docs/07-usb-bring-up.md`; for the adb +
-Wi-Fi results, the four bugs the live boot logic had, and why there is now no software route into fastboot,
-`docs/09-adb-and-the-two-channels.md`.
+Wi-Fi results, the four bugs the live boot logic had, `docs/09-adb-and-the-two-channels.md`; and for the update that
+went onto the flash, why a Linux-side `nandwrite` cannot work on this kernel, and how LK hands out fastboot by
+itself when a boot partition is unreadable, `docs/10-the-flash-write-is-a-bootloader-job.md`.
+
+**As of 2026-12-05 22:20 `boot` holds the newer build** — sha256
+`4b124075f5e76c9ccc22b4b82992a7f0b74e7b745afae5dc98476afc654a34b4`, read back off the partition byte-identical, and
+`/init` brings up the WLAN and `adbd` **by itself on a cold boot**, at 12.28 s and 12.99 s (`docs/10-the-flash-write-is-a-bootloader-job.md`
+§ 10.7). `recovery` still holds the `203e1ed7…` build, deliberately, so there is a fallback that differs from the image
+under test. Getting the new build in produced this repo's main hardware finding: **a NAND partition cannot be written
+from Linux on this handset.** BusyBox `nandwrite` exits 0 and leaves every page `EBADMSG`; this `mtdchar` implements
+no `MEMREADOOB`/`MEMWRITEOOB`, so the parity is neither inspectable nor repairable from userspace. Writes go through
+LK fastboot — and LK offers fastboot by itself when the partition it tries to boot is unreadable (§ 10.5), so a bad
+flash is recoverable without hands.
 
 ---
 
@@ -191,10 +202,16 @@ running `adbd` that answers nothing is `chown 2000` on the gadget nodes, under t
 * **The cable shell from a Mac**: macOS has **no RNDIS host driver** — the handset appears as `283b:2054` and no
   interface is created, so `192.168.42.1` does not exist there. Use `adb` on the same cable, which is userspace
   libusb (`docs/09-adb-and-the-two-channels.md`).
-* **A software route into fastboot now that `boot` holds Diana**: every `adb reboot bootloader` recipe here went
-  through Android's init, which no longer runs. `/proc/sys/kernel/restart_cmd` is absent, `kexec` has zero hits in
-  `firmware/Image.raw`, and there is no `PCOM_RESET` path to boot-loader mode — so LK takes a hand on the device:
-  **Power + Volume Down** (`docs/09-adb-and-the-two-channels.md` § 9.7).
+* **A software route into fastboot from a healthy `boot`**: every `adb reboot bootloader` recipe here went through
+  Android's init, which no longer runs. `/proc/sys/kernel/restart_cmd` is absent, `kexec` has zero hits in
+  `firmware/Image.raw`, and there is no `PCOM_RESET` path to boot-loader mode — so from a working system, LK takes a
+  hand on the device: **Power + Volume Down** (`docs/09-adb-and-the-two-channels.md` § 9.7). One exception, measured:
+  if the partition LK tries to boot is *unreadable*, it enters fastboot on its own, and `reboot -f` gets you there by
+  software (`docs/10-the-flash-write-is-a-bootloader-job.md` § 10.5).
+* **Writing a NAND partition from Linux**: BusyBox `nandwrite -p /dev/mtd10` exits 0 and leaves every page
+  uncorrectable (`EBADMSG`, `docs/10-the-flash-write-is-a-bootloader-job.md` § 10.2). This kernel has no
+  `MEMREADOOB`/`MEMWRITEOOB` at all, so the parity cannot be inspected or repaired from userspace (§ 10.4). Writes go
+  through LK fastboot.
 
 
 ## Layout
@@ -210,7 +227,8 @@ running `adbd` that answers nothing is `chown 2000` on the gadget nodes, under t
 | `docs/06-drivers.md` | kernel/driver analysis: addresses, symbol map, Ghidra/objdump recipes |
 | `docs/07-usb-bring-up.md` | USB device mode: the RAM-boot loop, stages S0–S4 on silicon, the write-back bug, what is still open |
 | `docs/08-wifi-and-panel.md` | the LCD (geometry, RGB565, the panel-off-on-last-close trap) and the AR6003 Wi-Fi bring-up, with the measurements and the dead ends |
-| `docs/09-adb-and-the-two-channels.md` | the vendor `adbd` on the cable and Wi-Fi in `/init`: the four bugs the live boot logic had, the two host-side traps, and why fastboot now needs a button hold |
+| `docs/09-adb-and-the-two-channels.md` | the vendor `adbd` on the cable and Wi-Fi in `/init`: the four bugs the live boot logic had, the two host-side traps, and how the boot loader is reached |
+| `docs/10-the-flash-write-is-a-bootloader-job.md` | the update onto the flash: why Linux-side `nandwrite` produces unreadable NAND here, the empty-`nanddump -n` trap, the missing OOB ioctls, and the verified cold boot of `/init` as PID 1 |
 | `boot-logs/lucina-lcd.png` | the panel's contents, rendered from a `/dev/fb0` read-back over the WLAN — a render, not a photograph |
 | `tools/` | root exploit, dumper, OTA signer, build script |
 | `firmware/` | boot.bin, recovery.bin, zImage, Image.raw, ramdisk, MANIFEST, SHA256SUMS |

@@ -4,10 +4,10 @@ Diana answers on **two independent shells** now: the handset's own vendor `adbd`
 `sshd` over Wi-Fi. Both were proven on the live handset, and the logic that produces both is now inside the image's
 `/init` rather than only in a script run by hand.
 
-**Nothing was written to NAND after the 18:18 write of `boot`/`recovery`** (`docs/05-lucinaos.md`). Everything below
-was measured from the shell that already existed — SSH over the RNDIS cable — so it proves the *behaviour of the
-logic*, not that the same logic runs from `/init` as PID 1. That gap is the last section, and it is the only thing
-still open.
+**The only NAND write in this section is the one at its end, `boot` only, and `docs/10` carries its evidence.**
+Everything in §§ 9.1–9.6 was measured from the shell that already existed — SSH over the RNDIS cable — so it proves
+the *behaviour of the boot logic*, not that the same logic runs from `/init` as PID 1. § 9.7, § 9.8 and `docs/10`
+close that gap.
 
 ## 9.1 Why a second channel when the cable already has root
 
@@ -180,20 +180,23 @@ escape hatch. `boot` holds **Diana** now, so by then it was a boot loop against 
 every time it fires. It now reports the failure to the log and stops there: nothing `/init` starts gets to reboot
 the handset on its own again.
 
-## 9.7 There is no software route into fastboot on this handset
+## 9.7 Getting into fastboot once Android is gone
 
 Every recipe in this repo that reaches the boot loader — `AGENTS.md`'s `adb reboot bootloader && fastboot boot …`,
 `docs/05-lucinaos.md` § *Boot image* — was taken while **Android** was what the handset booted, and went through
-Android's init. With Android no longer started, nothing on this handset has a demonstrated way into LK:
+Android's init. With Android no longer started, none of the *deliberate* software routes exist:
 
 * `/proc/sys/kernel/restart_cmd` **does not exist** in this kernel build,
 * **zero** `kexec` hits in the kernel image (`firmware/Image.raw`),
 * no `PCOM_RESET` path to the boot loader mode (the `PCOM_RESET_CHIP` the Phase-0 kernel uses is a warm reset to
   normal boot, `docs/07-usb-bring-up.md`).
 
-So the next step needs a hand on the device: **hold Power + Volume Down** to get to LK. From there
-`fastboot boot <img>` runs the image **from RAM with no write**, which is how the cold-boot claim below gets tested
-without spending a partition. (`fastboot getvar` is still never issued at this handset — `docs/05-lucinaos.md`.)
+What § 10 found instead is that the boot loader is reachable through a **failed boot**, not a working one:
+`reboot -f` resets the handset (BusyBox's soft `reboot` does nothing at all here — no kernel message, uptime keeps
+climbing), and when LK cannot read the partition it tries to boot, it **drops into fastboot by itself**
+(`18d1:d00d`, `fastboot devices` → `MSM7627A fastboot`). No hand on the device was needed for that. Holding
+**Power + Volume Down** still works and remains the way in from a *healthy* `boot`. (`fastboot getvar` is still
+never issued at this handset — `docs/05-lucinaos.md`.)
 
 ## 9.8 The image all of this went into, and what is still unproven
 
@@ -216,13 +219,12 @@ initramfs**, so the built image contains them (that is why `0600` is checked on 
 credentials in it is a candidate for publishing). `docs/08`'s "the passphrase is not in the image" was true of the
 script era and is **not** true of this build. Nothing on this page, and no file in this repo, carries a passphrase.
 
-**Not proven: any of this running from `/init` as PID 1 on a cold boot.** Every measurement above was taken by
-running the same logic through a root shell that was already up — with `/system` already mounted, a controlling
-terminal, and the gadget already bound. As PID 1 it has none of that. The order the blocks run in, what happens when
-adb re-binds the gadget underneath a live SSH session at boot, and whether the wait for association belongs in the
-critical path of a boot at all, are all untested. And the handset answering today is still the
-18:18 image; the 5,271,552-byte build has never been booted, RAM or otherwise. Getting to the test needs the Power +
-Volume Down hold of § 9.7.
+**Now proven: all of it running from `/init` as PID 1 on a cold boot** (§ 10 has the boot log). Every measurement in
+§§ 9.1–9.5 was taken by running the same logic through a root shell that was already up — with `/system` already
+mounted, a controlling terminal, and the gadget already bound — so the order the blocks run in, the adb re-bind
+underneath a live SSH session, and the wait for association were all untested until the image was actually flashed
+and reset. They work: the boot log reports the Wi-Fi association and `adbd` holding two fds on the gadget device,
+with no prior setup of any kind, and SSH answers as root over the cable and over the air on the same boot.
 
 | | status |
 |---|---|
@@ -231,6 +233,6 @@ Volume Down hold of § 9.7.
 | composition `283b:2055` (rndis + adb), three interfaces | works, observed on the host |
 | SSH over Wi-Fi as root from `/init`'s own logic | works, uid 0, 4/4 pings, avg 2.303 ms |
 | the four bugs (`mtdblock` major/minor, `$(( ))`, `chown 1010`, `chown 2000`) | fixed, each with its measurement above |
-| the same logic cold-booted from `/init` as PID 1 | **not proven** — needs a RAM boot, which needs Power + Volume Down |
-| a software route into fastboot with Android gone | none found (`restart_cmd`, `kexec`, `PCOM_RESET` all absent) |
-| this image on the flash | no — `boot`/`recovery` still hold the 18:18 `203e1ed7…` build |
+| the same logic cold-booted from `/init` as PID 1 | **works**, measured on the flashed build, § 10 |
+| a software route into fastboot with Android gone | no *deliberate* one; an unreadable `boot` makes LK enter fastboot by itself (§ 10) |
+| this image on the flash | **yes** — `boot` reads back byte-identical to `4b124075…`; `recovery` still holds the earlier `203e1ed7…` build on purpose |
