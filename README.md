@@ -86,6 +86,23 @@ handset: `echo 40` → `node=102 pin=hi` inside a second, dark at 42 s → `node
 **serial 17** (`2026.12.06-17`), into `/data`, no partition written, and the three preview renders are byte-identical to
 serials 14–16. `docs/17-the-setting-nobody-could-write.md`.
 
+**As of 2026-12-06 13:00 the lag was benchmarked, and the average turned out to be the instrument's bug.** "also
+animations are laging benchmark them" could not be answered by a report that printed one `ms of drawing per frame` —
+an average conceals a tail. `Stats` gained a seven-bucket frame-cost histogram (`FRAME_BUCKETS = [8, 16, 25, 33, 50,
+100]` ms), `ms_worst` and `over`, sampling only frames that actually drew and never `--verify` ones, and the panel was
+timed under three passes: 15 s untouched, 380 `touchmove`s with no page turn, 5 full-width swipes. Three causes, in
+that order — blend tables rebuilt for every row of every plate (768 float operations to lay down a run of at most 89
+px; 22.4 → 2.7 ns/px, bit-identical), dirtiness following the finger across the whole page (a 40 px move repainted the
+74,560 px header, 48.5 % of the page), and a frame costing the **bytes it moves** rather than the pixels it touches
+(serial 18 cut a quarter of a drag's pixels for a tenth of the time, so serial 19 made `clear()` and the backdrop copy
+clip-aware and passed `rows()` as the slice it already is). One panel at a time on the same warm handset: a drag goes
+**13.0 → 27.5 → 27.4 fps** and its deadline misses **147 → 54**, and a turn runs at 22.3 fps while drawing *more* of
+the page per frame than serial 17 drew at 13.3 — the visible gain is in the tail, not the mean. **The first run of the
+benchmark was thrown away and is published as a correction**: a `kill` typed outside the `ssh '…'` quotes left the
+handset's own supervisor and panel running beside the binary under test. Shipped as serials **18** and **19**
+(`2026.12.06-18`, `2026.12.06-19`) through the same updater, into `/data`, no partition written, with the three preview
+renders byte-identical to serials 14–17 — no pixel moved, only what it costs. `docs/18-the-average-was-the-bug.md`.
+
 ---
 
 ## TL;DR for an agent
@@ -351,6 +368,7 @@ not work here** (`docs/15-360-dp-and-a-glass-that-goes-dark-by-itself.md`).
 | `docs/15-360-dp-and-a-glass-that-goes-dark-by-itself.md` | the phone drawn at 360 dp with fewer elements, `lucina-standby` wired to the glass through `/sys/class/graphics/fb0/blank`, the idle frames that now draw and write nothing, and the `FBIOPAN_DISPLAY` claim that turned out to be false |
 | `docs/16-the-standby-light-that-stayed-on.md` | the backlight this repo said did not exist: reading the running kernel with no `/dev/mem` (mknod, kallsyms, objdump), `gpio-96 (lcdc_bl_en)` as the witness, the write that looked swallowed and was only 0.1 s late, and standby's second node |
 | `docs/17-the-setting-nobody-could-write.md` | why "the setting does not work" was a missing directory (`/data/lucina/settings` is created by no part of the boot), the panel publishing the numbers it runs, brightness as a percent of the node's own `max_brightness`, the flag that pins a knob, and serial 17 |
+| `docs/18-the-average-was-the-bug.md` | the animation benchmark: what an average hides, `FRAME_BUCKETS`/`ms_worst`/`over`, the rest / wiggle / swipe passes with one panel at a time, the blend tables and the finger-wide dirtiness and the bytes-per-frame fixes, the serial 17/18/19 table, the run that had to be thrown away, and what is still slow |
 | `boot-logs/lucina-lcd.png` | the panel's contents, rendered from a `/dev/fb0` read-back over the WLAN — a render, not a photograph |
 | `tools/` | root exploit, dumper, OTA signer, build script |
 | `firmware/` | boot.bin, recovery.bin, zImage, Image.raw, ramdisk, MANIFEST, SHA256SUMS |

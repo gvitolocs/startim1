@@ -124,7 +124,13 @@ lucina-appupdate status                                          # 0 did it, 1 r
 `push` is `ssh 'cat > file'` because there is no sftp/scp subsystem; `--remote-bin` is run, never replaced. The tap
 route is the same staged bundle: the glass card took a touch at **device** px 160,428 (= 240,642 dp) on the serial-13
 build, whose k was 0.667 — since serial 14 the page is 360 dp at 0.889 px/dp, so re-measure a coordinate before
-trusting the dp side of it (`docs/15-360-dp-and-a-glass-that-goes-dark-by-itself.md` § 15.2).
+trusting the dp side of it (`docs/15-360-dp-and-a-glass-that-goes-dark-by-itself.md` § 15.2). **A repeated install is
+not harmless**: installing the serial that is already installed can leave
+`/data/lucina/apps/previous/lucina-app-glass` holding the *new* bytes, which is what happened at serial 19 —
+`rollback` then refuses on a hash mismatch (`the record says ed3b3367…`), correctly, and there is no rollback until the
+file is put right by hand. The compare-before-write rule is what makes this visible instead of silent; check the hash
+of the `previous/` copy against `update/state` before calling it a way back
+(`docs/18-the-average-was-the-bug.md` § 18.11, unfixed).
 
 Inject a touch, and read it back from the receiving end (`docs/12` § 12.5 — an `Ok` write proves nothing). Built from
 `crates/lucina-app/src/bin/lucina-sendkeys.rs` for armv7, copied in the same way as any file (`ssh root@… 'cat >
@@ -133,6 +139,26 @@ Inject a touch, and read it back from the receiving end (`docs/12` § 12.5 — a
 /tmp/lucina-sendkeys --dev /dev/input/event1 --echo touch:160,428
 /tmp/lucina-sendkeys --dev /dev/input/event1 --echo touchup   # ABS_MT_TRACKING_ID=-1, not a bare SYN
 ```
+
+Benchmark the panel — one panel at a time, and never believe a frame-rate average:
+```sh
+/data/lucina/apps/lucina-app-glass --panel /dev/fb0 --screen-off 0    # standby must not dim a measurement
+/tmp/lucina-sendkeys --dev /dev/input/event1 --gap 30                 # 380 touchmoves (wiggle), 5 swipes (swipe)
+ssh root@<handset> 'pgrep -f lucina-app-glass'                        # exactly one pid, printed beside the run
+```
+Three passes: **rest** (15 s untouched), **wiggle** (one press plus 380 `touchmove`s across the action row — pointer
+motion, no page turn), **swipe** (5 full-width swipes alternating direction, 18 s). The report line is a distribution
+now — seven buckets (`FRAME_BUCKETS = [8, 16, 25, 33, 50, 100]` ms), `worst`, and `over` (frames past the 33.3 ms
+deadline) — counting only frames that **drew**, and never `--verify` frames, because the readback is a whole-page copy
+that would swamp the histogram and look like stutter (`docs/18-the-average-was-the-bug.md` § 18.1). Two traps, both
+measured the hard way. **A second panel on the handset invalidates every number**: the first run of this benchmark was
+discarded because a `kill` was typed outside the `ssh '…'` quotes, killing host PIDs and leaving the supervisor and its
+panel drawing underneath the binary under test (§ 18.9 — hence the `pgrep` in the same command, and the script taking
+the binary and the log directory as arguments so an A/B cannot share a directory). And **`worst` is not smoothness**:
+the ~400 ms frame in every pass is the first paint building the blurred backdrop (`first frame 563–578 ms after
+open`), and the swipe outliers of 515–1382 ms are a turn to a screen whose plates were never built (§ 18.12). To
+compare serials without a rebuild, the earlier bundles are still in `/data/lucina/update/staged/` on the handset —
+that is how the serial 17/18/19 table was produced.
 
 ## Where the truth is
 
@@ -165,7 +191,8 @@ Inject a touch, and read it back from the receiving end (`docs/12` § 12.5 — a
   tap, the `EPIPE` `Aborted`).
 * Frames: `docs/14-from-6-5-to-29-7-frames-per-second.md` (`FB_WAITFORVSYNC` absent and MIPI_DSI/MDP not ticking, so
   `TICK` is the frame clock; 5 ms of write against ~154 ms of raster; `regions.rs` and `pace()`; the load average it
-  costs; and why the GPU is not a route here. Its § 14.2 panning premise is **retracted** — see `docs/15` § 15.5).
+  costs; and why the GPU is not a route here. Its § 14.2 panning premise is **retracted** — see `docs/15` § 15.5. Its
+  per-frame figures are **averages**, which is what `docs/18` § 18.1 exists to replace).
 * The 360 dp phone and the dark glass: `docs/15-360-dp-and-a-glass-that-goes-dark-by-itself.md` (`DESIGN_W = 360.0`,
   0.889 px/dp, `Stage::phone` with fewer elements; the `lucina-standby` seam in `screen.rs` and the three rules that
   make it correct; `blank` takes `4` and `0` and reads back empty; the serial-13/14/15 measurement table, including
@@ -184,3 +211,12 @@ Inject a touch, and read it back from the receiving end (`docs/12` § 12.5 — a
   than assumed; 1..100 with standby owning 0 and the wake returning the setting, not 255; a change made while the
   glass is dark waiting for the wake; the once-a-second latch, and a command-line flag pinning its knob; serial 17,
   and the fact that a quarter of the register is not a quarter of the light).
+* The animation benchmark and the three costs it found: `docs/18-the-average-was-the-bug.md` (the **averages were the
+  bug** — a mean hides a tail, so `Stats` grew `FRAME_BUCKETS`, `ms_worst` and `over`, sampled on drawing frames only
+  and never on `--verify` ones; rest / wiggle / swipe with `--screen-off 0`; the blend tables rebuilt for every row,
+  memoed to 22.4 → 2.7 ns/px bit-identical; `Tick.pointer` stopping an event from arming the whole page (72.9 % →
+  56.4 % of it); and a frame costing **bytes moved** rather than pixels touched (a drag's write 13.66 → 5.56 → 3.75 ms
+  while its pixel count stopped mattering); the clip test whose sentinel rows catch what no screenshot ever could; the
+  serial 17/18/19 A/B where the tail moves and the mean does not; the discarded first run and the one-panel rule that
+  came from it; serials 18 and 19 with the previews unchanged; the `previous/` rollback bug left open; and what is
+  still slow — 54 of 411 drag frames and 136 of 253 turn frames still miss 33.3 ms).
