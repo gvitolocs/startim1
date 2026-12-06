@@ -36,8 +36,8 @@ stopped being the only thing printed, and the table in § 18.7 could not have be
 
 ## 18.2 The benchmark: rest, wiggle, swipe
 
-Three passes, run over ssh against the live panel, with the contacts injected the way `docs/12` § 12.5 requires them
-to be injected and read back:
+Three passes, run over ssh against the live panel, with the contacts written into `/dev/input/event1` — the digitiser
+`docs/12` and `docs/15` identify, not the keypad on `event2`, where an unqualified contact silently does nothing:
 
 ```sh
 lucina-sendkeys --dev /dev/input/event1 --gap 30
@@ -197,9 +197,11 @@ screenshot cannot check and a wrong clip could silently wreck. Nothing outside `
 Host gates at serial 19: `lucina-app-glass` **32 unit + 23 in `tests/panel.rs` + 18** in the other suite,
 `lucina-glass` **69**. `tests/panel.rs` grew by six tests in this step, of which § 18.6's clip promise is the one
 that outlives this doc. One discrepancy, stated rather than smoothed over: 23 minus the six added here is 17, and
-`docs/14` § 14.2, `docs/15` § 15.6 and `docs/16` § 16.6 each record **19** for that file. Two of those numbers are
-wrong by two tests and this doc cannot tell which from here, so the older lines are left as they were measured and
-pointed at from `docs/15` § 15.6.
+`docs/14` § 14.2, `docs/15` § 15.6 and `docs/16` § 16.6 each record **19** for that file. Either the 19 was wrong by
+two tests, or two of them were replaced rather than added in the serials between, and this doc cannot tell which from
+here — so the older lines stand as those commits printed them, and the disagreement is written up in `docs/15` § 15.6.
+The unit side, for what it is worth, reconciles exactly: 23 as counted at serials 14–15, plus the four tests serial 16
+says it added, plus the five serial 17 counts, is 32.
 
 ## 18.11 One real bug found on the way, unfixed and named
 

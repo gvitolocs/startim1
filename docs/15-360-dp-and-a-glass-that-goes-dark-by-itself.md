@@ -189,6 +189,15 @@ rather than working.
 Host gates for both commits: `scripts/check-fast` → 0 failed, 5 skipped; `lucina-glass` 69 tests; `lucina-app-glass`
 23 + 19 + 18.
 
+**Counted again at serial 19, and one figure above does not reconcile.** `lucina-app-glass` is now **32 unit + 23 in
+`tests/panel.rs` + 18**, and `lucina-glass` is still **69** (`docs/18-the-average-was-the-bug.md` § 18.10). The unit
+side adds up: 23 here, plus the four tests `docs/16` § 16.6 counts and the five `docs/17` counts, is 32 — which says
+that `23 + 19 + 18` was one release stale already when `docs/16` printed it. The panel side does not: that file grew
+by six tests in this step and lands on 23, which would have put it at **17**, not the 19 named in `docs/14` § 14.2 and
+repeated here. Either 19 was wrong by two tests, or two tests in `tests/panel.rs` were replaced rather than added in
+the serials between; this repo cannot now tell which, so both figures stay where they were published and the
+difference is named instead of edited away.
+
 ## 15.7 Not claimed
 
 * **Motion is still the expensive part.** At rest the page costs 1.2–2.0 ms a frame; during the entrance and a drag,
