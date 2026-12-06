@@ -220,3 +220,30 @@ that is how the serial 17/18/19 table was produced.
   serial 17/18/19 A/B where the tail moves and the mean does not; the discarded first run and the one-panel rule that
   came from it; serials 18 and 19 with the previews unchanged; the `previous/` rollback bug left open; and what is
   still slow — 54 of 411 drag frames and 136 of 253 turn frames still miss 33.3 ms).
+* The suite that runs on the handset: `docs/19-a-test-suite-that-runs-on-the-phone.md` (`lucina-apptest`: sixteen
+  verbs, an interpreter shipped as a static armv7 binary, `push` verifying its own digests on the far side; a suite
+  can never name a flash write, `write` reaches settings only, a step is `execve` and not a shell; the report keeps
+  going after a failure and carries the measurement in the line; `known-fail` prints `FIXED` when a parked bug dies).
+  Two things it settled: **the panel's `frames` counter is loop ticks, not drawings** (`frames += 1` above the
+  `rects.is_empty()` continue, `report()` below it), so every `fps` in `docs/14`–`docs/18` includes the ticks that
+  drew nothing and a watched case gets no block at all (16/60/400 keys → 0, 250 keys → 1); and **a `key:` injected on
+  the digitiser is swallowed without an error**, because `event1` is `EV=9` = `EV_SYN|EV_ABS` with no `EV_KEY` bit —
+  keys go to `event2`, the `7x27a_kp` keypad whose mask is 217/158/139/102.
+* Serials 20–22, the other lamp and the copied turn: `docs/20-the-second-lamp-and-the-turn-made-of-copies.md`. Three
+  things it settles, and each one changes what a next step may assume. **The keypad lamp is a second PMIC channel**:
+  `/sys/class/leds/keyboard-backlight` is reached by neither `fb0/blank` nor `lcd-backlight`, so `screen.rs` owns both
+  nodes and standby writes both with the same fraction of each node's own `max_brightness` — `255`/`255` awake,
+  `0`/`0` ninety seconds later is the suite case, and rule 9 above is two lamps, not one. **`ticks`, `dark` and `drew`
+  are the report now**, on a window of 5 s lit / 60 s dark rather than every 300 counted frames, so `frames` and every
+  `fps` in `docs/14`–`docs/19` is a loop-tick rate and only `drew` can say "no picture was made" without also saying
+  "the panel hung" — assert draws, never frames, and a `panel` step reads the newest window closed since the case
+  opened it, not the newest line in the file. **A page turn is composed with `paste` row copies, not `blit`**: the
+  core's `Transition::compose` costs 500–690 ns per destination pixel — an SDF corner and a bilinear resample — for two
+  full 153,600 px pages every frame, which is 155 ms of zoom-out, drift, leading shadow and rounded edge on a device
+  with a 33 ms tick, so the handset's slide is flat and runs 18.4–22.2 fps at 36.24–44.39 ms instead of 4.1–4.6 fps at
+  200.36–236.22 ms. What is left of a turn is ~46 ms, ~39 ms of it rasterizing the arriving page, and
+  `--panel-parts` on the handset prices it: settled areas pay shadow-and-blit rates (`stack` 32.04 ms at 747.2 ns/px,
+  the 0.7%-of-a-page `clock` at 1,395 ns/px against a `fill_rrect` at 45.9), which is `lucina-glass` work and is not
+  fixed by another composition trick in `lucina-app-glass`. One correction for anyone reasoning about this board:
+  `/proc/cpuinfo` reads `CPU part : 0xc05` with `vfp edsp thumbee neon vfpv3`, so the Cortex-A5 **has** a
+  floating-point unit — software-float fixes are the wrong target, and "ARM76" is not this chip.

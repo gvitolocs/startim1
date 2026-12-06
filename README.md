@@ -103,6 +103,47 @@ handset's own supervisor and panel running beside the binary under test. Shipped
 (`2026.12.06-18`, `2026.12.06-19`) through the same updater, into `/data`, no partition written, with the three preview
 renders byte-identical to serials 14–17 — no pixel moved, only what it costs. `docs/18-the-average-was-the-bug.md`.
 
+**As of 2026-12-06 14:20 there is a test suite, and it runs on the handset rather than on the build host.**
+`lucina-apptest` is a sixteen-verb suite language, an interpreter that ships as a 936 KB static armv7 binary, and four
+suites in the tree (`startim1-boot`, `startim1-glass`, `startim1-appupdate`, `TEMPLATE`). A suite cannot name a flash
+write, `write` reaches settings only, a step is `execve` and never a shell, and every copy is hashed on the far side
+before it is renamed. The report carries its measurements — one line per step, an absolute per-case deadline, a step
+that fails never stopping the case, `known-fail` as a parking lot that prints `FIXED` the day the bug stops existing.
+On the phone: **boot 8 cases / 26 steps — 7 pass, 1 known-fail**; **appupdate 8 cases / 35 steps — 7 pass, 1
+known-fail**; and it failed three times in its own favour — the `touch` step passing whatever the injector returned,
+two pushes colliding on one scratch filename and reporting a corrupt copy, and the panel's own `frames in …` block
+arriving about once per 2100 drawn frames, which means 16, 60, 250 and 400 injected page turns produced no number to
+read inside a watched case (so the two numeric `panel` cases are parked with those measurements, not deleted).
+`docs/19-a-test-suite-that-runs-on-the-phone.md`.
+
+**As of 2026-12-06 15:45 the buttons go dark with the glass, and a page turn is composed out of copies.** The owner's
+two complaints — "it still lags, and the button backlight is still on with the screen off" — became serials 20, 21 and
+22. The keypad lamp is a **second PMIC channel**: `lcd-backlight` and `keyboard-backlight` are separate, standby had
+been writing only the first, and `crates/lucina-app-glass/src/screen.rs` now owns both — proved on the glass by one
+suite case, `255`/`255` awake and `0`/`0` ninety seconds later. The panel's self-report became a **window on a clock**
+(5 s lit, 60 s dark) and gained `ticks`, `dark` and `drew`, which is the instrument `docs/19` lacked: `frames` is a
+loop-tick count, so **every `fps` published in `docs/14`–`docs/18` is ticks a second and not pictures a second**, and
+only `drew` can say nothing was painted without also saying the panel hung. A turn had been composed with `blit` —
+500–690 ns per destination pixel, an SDF corner test and a bilinear resample for two full 153,600 px pages every
+frame — and is now composed with `paste`, row copies that honour the clip: **4.1–4.6 fps and 200.36–236.22 ms of
+drawing a frame became 18.4–22.2 fps and 36.24/37.96/44.39 ms**, worst frame 528.8 ms became 110.8–165.7, the write
+held at 6.27–7.39 ms, at the cost of four decorations — the leaving page's zoom-out, its drift, the shadow ahead of
+the edge, its rounding — that were **155 ms of blits on a device that has 33 ms**. What is left of a turn is ~46 ms of
+which ~39 ms is rasterizing the arriving page, and `--panel-parts` on the handset says why: settled areas pay
+shadow-and-blit prices (`stack` 32.04 ms at 747.2 ns/px, the 0.7%-of-a-page `clock` at 1,395 ns/px), which is
+`lucina-glass` work and is named rather than done. Running the rewritten suite caught four defects in the tool — a
+`panel` step reading a window closed before the case began, thresholds written against `frames`, a "settled page"
+measured while it was still settling, and `--case` refused by a filename guard — leaving the glass suite at **11 pass,
+1 fail of 12 cases, 77 steps in 171 s**, with the failing case passing alone. Serial 22 went in over the wire, no flash
+write, the previous binary kept: 3,177,172 B `sha256:da7d7619d69455781fa85d03a75707a76ce8cb02551b698b45b4eadb8f80428c`,
+bundle `sha256:de0d21c7c8ff9a9082429e28fa3efd3b41e4d7f7e8d26519a23bde0b480ddc90`, and the three `--preview` digests
+unchanged from serial 21 — the proof that a slide rewritten from resampling to copying changed no settled pixel. One
+correction, kept because it changes what to fix next: `/proc/cpuinfo` reports `CPU part : 0xc05` with `vfp edsp
+thumbee neon vfpv3`, so this Cortex-A5 **has** a floating-point unit — which is what `docs/18` § 18.3 already says, and
+the "no FPU" explanation it replaced is in the private bring-up record, not in these pages. Either way the
+22.4 → 2.7 ns/px measurement stands and the core's name is not the reason.
+`docs/20-the-second-lamp-and-the-turn-made-of-copies.md`.
+
 ---
 
 ## TL;DR for an agent
@@ -369,6 +410,8 @@ not work here** (`docs/15-360-dp-and-a-glass-that-goes-dark-by-itself.md`).
 | `docs/16-the-standby-light-that-stayed-on.md` | the backlight this repo said did not exist: reading the running kernel with no `/dev/mem` (mknod, kallsyms, objdump), `gpio-96 (lcdc_bl_en)` as the witness, the write that looked swallowed and was only 0.1 s late, and standby's second node |
 | `docs/17-the-setting-nobody-could-write.md` | why "the setting does not work" was a missing directory (`/data/lucina/settings` is created by no part of the boot), the panel publishing the numbers it runs, brightness as a percent of the node's own `max_brightness`, the flag that pins a knob, and serial 17 |
 | `docs/18-the-average-was-the-bug.md` | the animation benchmark: what an average hides, `FRAME_BUCKETS`/`ms_worst`/`over`, the rest / wiggle / swipe passes with one panel at a time, the blend tables and the finger-wide dirtiness and the bytes-per-frame fixes, the serial 17/18/19 table, the run that had to be thrown away, and what is still slow |
+| `docs/19-a-test-suite-that-runs-on-the-phone.md` | `lucina-apptest`: the sixteen-verb suite language and the runner that executes it **on the handset**, the three refusals (no flash name, settings-only writes, `execve` not a shell), the report that keeps going and names its basis, the four suites and what the phone answered, and the four things it found — including that the panel's `frames` are loop ticks and a watched case gets no report at all |
+| `docs/20-the-second-lamp-and-the-turn-made-of-copies.md` | serials 20–22: the keypad lamp as a **second PMIC channel** (`255`/`255` awake, `0`/`0` after standby) and the blank that reaches neither a second time, the panel's report reborn as a 5 s/60 s window with `ticks`/`dark`/`drew` — which is why every `fps` in `docs/14`–`docs/18` is a tick rate — the page turn composed with row copies instead of `blit` (4.1–4.6 fps → 18.4–22.2, 200.36–236.22 ms → 36.24/37.96/44.39, four decorations costing 155 ms given up), the `--panel-parts` tables that name what is left, the four defects the suite had and the handset caught, serial 22's digests and unchanged previews, and the Cortex-A5 that always had an FPU |
 | `boot-logs/lucina-lcd.png` | the panel's contents, rendered from a `/dev/fb0` read-back over the WLAN — a render, not a photograph |
 | `tools/` | root exploit, dumper, OTA signer, build script |
 | `firmware/` | boot.bin, recovery.bin, zImage, Image.raw, ramdisk, MANIFEST, SHA256SUMS |
