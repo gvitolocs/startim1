@@ -36,6 +36,19 @@ no `MEMREADOOB`/`MEMWRITEOOB`, so the parity is neither inspectable nor repairab
 LK fastboot — and LK offers fastboot by itself when the partition it tries to boot is unreadable (§ 10.5), so a bad
 flash is recoverable without hands.
 
+**As of 2026-12-06 04:35 the handset is running as a phone, not as a shell.** `userdata` (`mtd12`) is UBIFS mounted
+at `/data` — the one thing that survives a reboot, since the ARMv7 musl root is a ~13 MB ramdisk the kernel unpacks
+afresh every boot — and Diana's own UI runs on `/dev/fb0` out of it: 320x480 px = 480x720 dp at 0.667 px/dp, first
+frame 1454.8 ms after open, **6.5 fps raised to 25.8–29.7 fps** by a retained canvas with dirty-area tracking and by
+making the 33 ms tick a deadline (`docs/14-from-6-5-to-29-7-frames-per-second.md`; there is no vsync on this panel, so
+the loop's own tick is the frame clock). The touch path is proven on hardware from the receiving end of the socket,
+and an app update is installed **by a tap on the glass**: `panel: touch down at 240,642 dp, card took it` →
+`installed serial 13 version 2026.12.06-13`, with the bytes it replaced kept in `/data/lucina/apps/previous`. Five
+installs ran, three by tap and two over SSH, and **the updater never writes flash** — it opens no MTD device and
+refuses any bundle member of `Kind::Partition` before a byte is written
+(`docs/13-an-app-update-system-that-never-writes-flash.md`). `docs/11-data-the-only-thing-that-survives.md` and
+`docs/12-diana-on-the-glass.md` carry the boot, the digitiser, and the six evdev rules the touch work produced.
+
 ---
 
 ## TL;DR for an agent
@@ -59,11 +72,16 @@ flash is recoverable without hands.
    on its own — into **Diana**, not Android, since `boot` holds our image. If it instead parks, hold Power.
 7. There are **two** root-ish shells today: `ssh root@192.168.42.1` over the cable (uid 0) and, when the gadget has
    the adb function enabled, `adb shell` on the same cable (uid 2000) — the second one exists because **macOS has no
-   RNDIS driver and cannot reach the handset any other way** (`docs/09-adb-and-the-two-channels.md`). Wi-Fi works
-   but is not automatic on the flashed image — `SSID=... PSK=... ./scripts/startim1-wifi.sh` brings the AR6003 up in
-   RAM and prints the address, which changes every boot (`docs/08-wifi-and-panel.md`); the built image does it from
-   `/init`. To put anything on the LCD, keep an fd on `/dev/fb0` open or `msm_fb` blanks the panel when your writer
-   exits.
+   RNDIS driver and cannot reach the handset any other way** (`docs/09-adb-and-the-two-channels.md`). Wi-Fi comes up
+   **by itself from `/init` on the flashed image** (`docs/10-the-flash-write-is-a-bootloader-job.md` § 10.7,
+   associated at 12.28 s); `SSID=... PSK=... ./scripts/startim1-wifi.sh` is the re-run for a boot where a block
+   failed, and the address changes every boot (`docs/08-wifi-and-panel.md`). To put anything on the LCD, keep an fd on
+   `/dev/fb0` open or `msm_fb` blanks the panel when your writer exits — the panel app holds one for you.
+8. The only thing that survives a reboot is **`/data`** (UBIFS on `userdata`, `docs/11-data-the-only-thing-that-survives.md`);
+   the rootfs is a ramdisk. Apps are updated with `lucina-appupdate`, **which never writes flash** and refuses any
+   bundle carrying a partition member (`docs/13-an-app-update-system-that-never-writes-flash.md`). Touch is injected
+   with `lucina-sendkeys --echo`, because a write to `/dev/input/event1` returning success proves nothing
+   (`docs/12-diana-on-the-glass.md` § 12.5).
 
 ---
 
@@ -181,6 +199,22 @@ root-owned config** because it drops to uid 1010 before opening the file a secon
 running `adbd` that answers nothing is `chown 2000` on the gadget nodes, under the rule that an **open
 `/dev/android_adb` fd proves the link and a live process proves nothing**.
 
+### The handset as a phone: `/data`, the glass, the tap, the frame rate (2026-12-05 → 2026-12-06)
+
+Three things the earlier sections could only plan are now measured on the running handset. **Storage that survives**
+— `userdata` as UBIFS at `/data`, holding the apps, the fonts, the node key, the panel log and the update state, with
+a marker re-hashed byte-identically across three cold boots (`docs/11-data-the-only-thing-that-survives.md`; getting
+it mounted cost three flashes and one character, a space where `/proc/mtd` has a colon). **A UI that is Diana's own**
+— `lucina-app-glass --panel` painting the phone layout on `/dev/fb0` at 480 x 720 dp, and the host and the armv7
+build rendering byte-identical PNGs, so what was reviewed on a laptop is what the glass gets
+(`docs/12-diana-on-the-glass.md`, whose six evdev rules are the part worth reading). **An update path a person can
+tap** — `crates/lucina-appupdate`, signed records on the project's existing key (`1917f5ee6197c1fd`), bundles pushed
+over SSH and installed either by the tap or by us, `apps/previous/` as the rollback because there is no A/B slot, and
+`Kind::Partition` refused by every verb (`docs/13-an-app-update-system-that-never-writes-flash.md`). The screen went
+from 6.5 fps to 25.8–29.7 in the same sitting, for the two reasons in
+`docs/14-from-6-5-to-29-7-frames-per-second.md`: a whole page was being rasterised, and the loop slept 33 ms *after*
+the work instead of inside it.
+
 ## What does NOT work (do not retry)
 
 * **zergRush** (CVE-2011-3874): the vendor libsysutils has the fix; vold never crashes.
@@ -212,6 +246,20 @@ running `adbd` that answers nothing is `chown 2000` on the gadget nodes, under t
   uncorrectable (`EBADMSG`, `docs/10-the-flash-write-is-a-bootloader-job.md` § 10.2). This kernel has no
   `MEMREADOOB`/`MEMWRITEOOB` at all, so the parity cannot be inspected or repaired from userspace (§ 10.4). Writes go
   through LK fastboot.
+* **Injecting a tap the obvious way into the digitiser**: `event1` (`ms-msg20xx`) advertises `EV=9` — `EV_SYN` and
+  `EV_ABS` only — so an injected `BTN_TOUCH` is accepted by the kernel and dropped, and a lift sent as a bare
+  `SYN_REPORT` reaches no client at all. A synthetic finger-up is `ABS_MT_TRACKING_ID = -1`, and `evdev_write`'s
+  success means only that the fd was open: measure with a reader (`lucina-sendkeys --echo`),
+  `docs/12-diana-on-the-glass.md` § 12.5.
+* **Reading evdev records at 24 bytes here**: `struct input_event` is **16** on this 2.6.38/armv7 build (32-bit
+  `timeval`) and 24 in a host build. The wrong stride does not fail, it reads a stream of garbage at a drifting
+  offset — a screen that ignores you, `docs/12-diana-on-the-glass.md` § 12.4.
+* **Sending dp to the injector**: `lucina-sendkeys touch:X,Y` takes **device pixels**. Passing dp is not an error, it
+  is a contact clamped to the far edge (`240,642` dp lands at the ceiling `480,720` dp); the update card's centre is
+  `160,428` in the units the tool wants (§ 12.7).
+* **The GPU as a way to a faster screen**: no 2D engine on the a2xx generation, `/dev/kgsl-3d0` opens and `read()`
+  blocks, and there is no proven route from it to the panel buffer. ~30 fps is the ceiling of the CPU raster
+  (`docs/14-from-6-5-to-29-7-frames-per-second.md` § 14.1).
 
 
 ## Layout
@@ -229,6 +277,10 @@ running `adbd` that answers nothing is `chown 2000` on the gadget nodes, under t
 | `docs/08-wifi-and-panel.md` | the LCD (geometry, RGB565, the panel-off-on-last-close trap) and the AR6003 Wi-Fi bring-up, with the measurements and the dead ends |
 | `docs/09-adb-and-the-two-channels.md` | the vendor `adbd` on the cable and Wi-Fi in `/init`: the four bugs the live boot logic had, the two host-side traps, and how the boot loader is reached |
 | `docs/10-the-flash-write-is-a-bootloader-job.md` | the update onto the flash: why Linux-side `nandwrite` produces unreadable NAND here, the empty-`nanddump -n` trap, the missing OOB ioctls, and the verified cold boot of `/init` as PID 1 |
+| `docs/11-data-the-only-thing-that-survives.md` | `userdata` as UBIFS at `/data`, what is proven to survive a reboot, the apps installed there, and the one-character `/proc/mtd` bug that cost three flashes |
+| `docs/12-diana-on-the-glass.md` | Diana's own UI on `/dev/fb0` (density, identical renders on both machines), the slot-less digitiser, the six measured evdev rules, and the two framing defects they exposed |
+| `docs/13-an-app-update-system-that-never-writes-flash.md` | `lucina-appupdate`: the verbs, the Partition refusal, the signing and the 23-character name gate, the atomic replacement path, the install that killed itself, five installs including three by tap, and the `EPIPE` abort |
+| `docs/14-from-6-5-to-29-7-frames-per-second.md` | the frame-rate work: no vsync, the raster was the cost, the retained canvas and the deadline tick, the load it buys, and the two reports that turned out to be false |
 | `boot-logs/lucina-lcd.png` | the panel's contents, rendered from a `/dev/fb0` read-back over the WLAN — a render, not a photograph |
 | `tools/` | root exploit, dumper, OTA signer, build script |
 | `firmware/` | boot.bin, recovery.bin, zImage, Image.raw, ramdisk, MANIFEST, SHA256SUMS |

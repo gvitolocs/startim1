@@ -23,6 +23,14 @@ Directives for AI agents working on this repo. Read `README.md` first; details i
    paints the splash on a cold boot with nothing set up beforehand (`docs/10` § 10.7). Before that they were
    RAM-only by design (`docs/08-wifi-and-panel.md`), and the re-run script still works if you need it after a boot
    where a block failed. `recovery` still holds the earlier build, deliberately.
+7. The only thing that survives a reboot is **`/data`** — UBIFS on `userdata`, holding the apps, the fonts, the node
+   key, the panel log and the update state. The rootfs is a ~13 MB ramdisk the kernel unpacks afresh every boot
+   (`docs/11-data-the-only-thing-that-survives.md`). Changes that must persist go into `/data/lucina/apps`.
+8. **The app updater never writes flash, and do not give it a way to.** `lucina-appupdate` opens no MTD device, never
+   runs `fastboot`, and refuses any bundle carrying a `Kind::Partition` member in `make`, `verify`, `check`, `stage`
+   and `install` alike, before a byte is written; its only writes are under `/data/lucina` and markers in
+   `/run/lucina` (`docs/13-an-app-update-system-that-never-writes-flash.md` § 13.1). Its exit codes are part of the
+   contract: 0 did what was asked, 1 refused, 3 nothing is pending.
 
 ## Quick recipes
 
@@ -71,6 +79,24 @@ setsid sh -c 'exec > /dev/fb0 2>/dev/null < /dev/null; while :; do sleep 3600; d
 Without the second line the panel goes dark: `msm_fb` runs `mipi_hx8357_lcd_off` when the last opener closes the
 device, and `blank`, `state` and the backlight attribute all still read as if nothing happened.
 
+Update the apps in `/data` (never a partition; `docs/13` for the guards and the verbs):
+```sh
+lucina-appupdate make --out out/diana-N.star1 --serial N --version V \
+  lucina-app-glass=<armv7 build> lucina-appupdate=<armv7 build>
+lucina-appupdate push --ssh root@<handset> out/diana-N.star1     # hashes on the handset before it stages
+lucina-appupdate status                                          # 0 did it, 1 refused, 3 nothing pending
+```
+`push` is `ssh 'cat > file'` because there is no sftp/scp subsystem; `--remote-bin` is run, never replaced. The tap
+route is the same staged bundle: the glass card takes a touch at **device** px 160,428 (= 240,642 dp).
+
+Inject a touch, and read it back from the receiving end (`docs/12` § 12.5 — an `Ok` write proves nothing). Built from
+`crates/lucina-app/src/bin/lucina-sendkeys.rs` for armv7, copied in the same way as any file (`ssh root@… 'cat >
+/tmp/lucina-sendkeys'`, then `chmod 755`):
+```sh
+/tmp/lucina-sendkeys --dev /dev/input/event1 --echo touch:160,428
+/tmp/lucina-sendkeys --dev /dev/input/event1 --echo touchup   # ABS_MT_TRACKING_ID=-1, not a bare SYN
+```
+
 ## Where the truth is
 
 * Device facts: `docs/01-device.md` (from `/proc/mtd`, `/proc/iomem`, `/proc/config.gz`, dmesg).
@@ -89,3 +115,16 @@ device, and `blank`, `state` and the backlight attribute all still read as if no
   `nandwrite` ECC trap, and LK offering fastboot by itself when a boot partition cannot be read).
 * Panel and Wi-Fi: `docs/08-wifi-and-panel.md` (framebuffer geometry, RGB565, the lcd-off-on-last-close rule;
   AR6003 module order, the three ways this `wpa_supplicant` dies, why the address is static and changes each boot).
+* The data area and the boot that mounts it: `docs/11-data-the-only-thing-that-survives.md` (UBIFS on `userdata`,
+  the marker byte-identical across three cold boots, the apps and their profiles, the `/proc/mtd` colon bug and the
+  race diagnosis that was wrong, the working unaided boot).
+* The glass and the finger: `docs/12-diana-on-the-glass.md` (density 480 dp wide at 0.667 px/dp and why; the
+  byte-identical host/handset renders; `event1 ms-msg20xx`, `EV=9`, slot-less MT, 16-byte records; **the six evdev
+  rules**; the sticky-axis and latched-`tracking` defects and the tests that hold them; device px vs dp).
+* Updates: `docs/13-an-app-update-system-that-never-writes-flash.md` (verbs and exit codes, the `Kind::Partition`
+  refusal and its test, key id `1917f5ee6197c1fd` with `product startim1` and the 23-character name gate, the inode
+  measurement behind the atomic replacement path, the install that killed itself, five installs including three by
+  tap, the `EPIPE` `Aborted`).
+* Frames: `docs/14-from-6-5-to-29-7-frames-per-second.md` (`FB_WAITFORVSYNC` absent and MIPI_DSI/MDP not ticking, so
+  `TICK` is the frame clock; 5 ms of write against ~154 ms of raster; `regions.rs` and `pace()`; the load average it
+  costs; and why the GPU is not a route here).
