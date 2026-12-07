@@ -280,6 +280,18 @@ that is how the serial 17/18/19 table was produced.
   `ticks >= 100` window is a wall clock, not a gesture. And it states the provenance risk in its own words — the tree
   that built this binary carries another lane's uncommitted `lucina-glass` work, so **the merged tree does not
   reproduce the shipped bytes**; compare a future release against § 22.4 knowing that.
+* **A browser runs on the handset, and it is not LucinaNet**: `docs/23-the-web-on-the-handset-and-the-116-mib-that-ruled-the-engine-out.md`
+  (the engine is 133,599,760 B standing at 63,320 KiB and **peaks at 118,888 kB of RSS to draw one 890-byte local
+  file** on a handset with `MemTotal: 155420 kB` and `SwapTotal: 0 kB`. The flash argument against it is weak —
+  37,364 KiB free, but 68,644 KiB of what is used is payloads staged in earlier sessions — and the RAM argument is
+  strong: **no clean-up buys 116 MiB**, and that build is not a harness build either. So `lucina-net` is the
+  arithmetic (512 KiB `MAX_BYTES`, no CSS and no script, one touch area per link per line, no font owned, 33 tests
+  driven by a measurer returning eight pixels a letter) and `lucina-app-net` is the screen: **1,790,684 B at
+  1,444 KiB resident, 34 ms for a whole page**, after four defects only a real render showed — one of them
+  `a && ui.button("Keep") else ui.button("Quit")` drawing both keys, because only the left side of `&&`
+  short-circuits. Page 0 of `/dev/fb0` matched the host render at **100.00 % of 153,600 px, worst channel error 0**;
+  nobody's eyes were on the LCD, nothing launches the app, there is no keyboard to type an address with, and **no
+  NAND partition was written**.)
 * **An install can leave the handset with no UI, and `reboot` will not fix it from here.** Serial 23 (`docs/20`
   § 20.5) is the evidence: `lucina-appupdate push --install` replaces the binary and reports `no supervised try left,
   reboot to pick it up`, because `init.sh` gives the panel three tries *per boot* and a long-lived boot may have spent
