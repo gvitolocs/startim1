@@ -239,7 +239,7 @@ appended to `known_hosts`. The script in `scripts/` does this and refuses to con
 ## 8.3 Reproduce it
 
 ```sh
-SSID="<your SSID>" PSK="<your passphrase>" WIFI_IP=<a free address on your network> ./scripts/startim1-wifi.sh
+SSID="<your SSID>" PSK="<your passphrase>" WIFI_IP=<a free address on your network> WIFI_GW=<that gateway> ./scripts/startim1-wifi.sh
 ```
 
 `scripts/startim1-wifi.sh` mounts `/system` read-only, loads the two modules in the right order, writes the

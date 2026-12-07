@@ -16,7 +16,7 @@ interface is created and no `/dev/tun` appears**, so `<rndis-ip>` is simply not 
 console in `docs/07` and the panel/Wi-Fi work in `docs/08` are all unreadable there, not merely awkward.
 
 This repo gives no addresses: `<rndis-ip>` is whatever the handset self-assigns on its RNDIS link, and you read it
-off the device (`ip addr show usb0` over `adb shell`), not out of a document. Same for `<host-ip>` and `<wifi-ip>`.
+off the device (`ifconfig usb0` over `adb shell`), not out of a document. Same for `<host-ip>` and `<wifi-ip>`.
 
 `adb` is userspace libusb: no host driver, no interface, no address. It works on any host. So the cable channel got
 a second transport not as another way to type commands, but as the only one that survives a host that cannot do USB

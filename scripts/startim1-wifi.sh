@@ -7,20 +7,29 @@
 #
 #   SSID  network name                     (required)
 #   PSK   WPA passphrase                   (required, or use PSK_FILE to keep it out of the process list)
-#   DEV_USB  192.168.42.1                  the USB RNDIS address, which is how this script reaches the handset
-#   WIFI_IP / WIFI_NET / WIFI_GW           the static address to give wlan0; the host must be on that LAN
+#   DEV_USB  (read off the handset)        the USB RNDIS address, which is how this script reaches the handset; set
+#                                          it only when adb cannot be used to find it
+#   ADB / ADB_SERIAL  (adb)                the command used to read that address, for a host with several devices
+#   WIFI_IP / WIFI_GW                     (required) the static address and gateway for wlan0, on your own network
+#   WIFI_NET  255.255.255.0               the netmask that goes with them
+#
+# No addresses live in this file. The cable address belongs to the handset, so the script asks the handset for it
+# over adb -- the one channel that exists before an address does (docs/09-adb-and-the-two-channels.md § 9.1) -- and
+# the WLAN address belongs to you, so you have to say what it is.
 #
 # Why static: this build's /system/bin/dhcpcd 4.0.15 exits immediately without taking a lease, even with a
 # writable /data/misc/dhcp (docs/08-wifi-and-panel.md, "DHCP does not work here").
 set -eu
 
-DEV_USB=${DEV_USB:-192.168.42.1}
+DEV_USB=${DEV_USB:-}
+ADB=${ADB:-adb}
+ADB_SERIAL=${ADB_SERIAL:-}
 SSID=${SSID:-}
 PSK=${PSK:-}
 PSK_FILE=${PSK_FILE:-}
-WIFI_IP=${WIFI_IP:-192.168.1.200}
+WIFI_IP=${WIFI_IP:-}
 WIFI_NET=${WIFI_NET:-255.255.255.0}
-WIFI_GW=${WIFI_GW:-192.168.1.1}
+WIFI_GW=${WIFI_GW:-}
 SSH='ssh -o BatchMode=yes -o ConnectTimeout=8'
 CONF=${CONF:-/tmp/startim1-wpa.$$.conf}
 
@@ -32,6 +41,23 @@ if [ -n "$PSK_FILE" ]; then
     PSK=$(head -n 1 "$PSK_FILE")
 fi
 [ -n "$SSID" ] && [ -n "$PSK" ] || die "set SSID and PSK (or PSK_FILE): SSID=... PSK=... $0"
+[ -n "$WIFI_IP" ] && [ -n "$WIFI_GW" ] || die "set WIFI_IP and WIFI_GW for the network you are joining: this repo carries no addresses"
+
+# The cable address is the handset's own, so ask the handset for it. `ifconfig` is what this build provably has and
+# the vendor adb shell runs as uid 2000, which may read an interface but not change one; adb over a pty writes CRLF.
+rndis_ip_from_device() {
+    if [ -n "$ADB_SERIAL" ]; then
+        "$ADB" -s "$ADB_SERIAL" shell ifconfig usb0 2> /dev/null
+    else
+        "$ADB" shell ifconfig usb0 2> /dev/null
+    fi | tr -d '\r' | sed -nE 's/.*inet (addr:)?([0-9.]+).*/\2/p' | head -n 1
+}
+
+if [ -z "$DEV_USB" ]; then
+    DEV_USB=$(rndis_ip_from_device)
+    [ -n "$DEV_USB" ] || die "no DEV_USB, and adb reported no usb0 address: check the cable and 'adb devices', or set DEV_USB from 'ifconfig usb0' on the handset"
+    say "cable address read off the handset: $DEV_USB"
+fi
 umask 077
 trap 'rm -f "$CONF"' EXIT INT TERM
 
