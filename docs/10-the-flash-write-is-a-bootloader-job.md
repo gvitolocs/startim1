@@ -27,7 +27,7 @@ sha256 7bd016531d627e49a49042f0e757c4ce2ddbbf4f3f85902f5edb1462372fe89f
 ```
 
 copied to the host with the same digest. The new image went the other way with
-`ssh root@192.168.42.1 'cat > /tmp/lucina-diana-new.img'` — `scp` is not available, because our `sshd` ships no
+`ssh root@<rndis-ip> 'cat > /tmp/lucina-diana-new.img'` — `scp` is not available, because our `sshd` ships no
 sftp subsystem (`docs/09` § 9.2) — and re-hashed on the handset to
 `4b124075f5e76c9ccc22b4b82992a7f0b74e7b745afae5dc98476afc654a34b4`, identical to the host file.
 
@@ -145,7 +145,8 @@ writing. That is the whole finding.
 
 ## 10.7 The cold boot, from `/init` as PID 1
 
-From `/lucina-boot.log` on a handset where nothing had been set up beforehand (uptime in seconds):
+From `/lucina-boot.log` on a handset where nothing had been set up beforehand (uptime in seconds; the cable address
+the handset gave itself is written `<rndis-ip>`, every other byte is the log as collected):
 
 ```
 3.90   net before usb: ip6tnl0 lo rmnet0..7 sit0 usb0
@@ -154,9 +155,9 @@ From `/lucina-boot.log` on a handset where nothing had been set up beforehand (u
 6.22   mtd: 18 devices: "MIBIB" … "boot" "system" "userdata" "recovery" "flex" "splash" "misc" "kpanic"
 6.30   sd: mmcblk0p1 mounted, log also at /mnt/lucina-boot.log
 6.31   usb: adb diag modem nmea rmnet rndis usb_mass_storage
-7.18   comp rndis = 1 ok ; usb0 up at 192.168.42.1
+7.18   comp rndis = 1 ok ; usb0 up at <rndis-ip>
 7.90   adb: enabling the adb function, 283b:2054 -> 283b:2055 (the host sees a disconnect)
-7.95   adb: usb0 re-addressed at 192.168.42.1 after the re-bind
+7.95   adb: usb0 re-addressed at <rndis-ip> after the re-bind
 8.91   screen: /dev/fb0 held open, backlight re-asserted, splash painted ; lucina-fbtext started
 9.08   seed: RNDGETENTCNT 22 bits → 645 bits, random-check passed
 12.28  wifi: associated to the owner's AP, wlan0 <static address on the owner's LAN>

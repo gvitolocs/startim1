@@ -12,8 +12,11 @@ close that gap.
 ## 9.1 Why a second channel when the cable already has root
 
 macOS ships **no RNDIS host driver**. Measured on the owner's Mac: the handset shows up as `283b:2054`, **no
-interface is created and no `/dev/tun` appears**, so `192.168.42.1` is simply not reachable from that host — the
+interface is created and no `/dev/tun` appears**, so `<rndis-ip>` is simply not reachable from that host — the
 console in `docs/07` and the panel/Wi-Fi work in `docs/08` are all unreadable there, not merely awkward.
+
+This repo gives no addresses: `<rndis-ip>` is whatever the handset self-assigns on its RNDIS link, and you read it
+off the device (`ip addr show usb0` over `adb shell`), not out of a document. Same for `<host-ip>` and `<wifi-ip>`.
 
 `adb` is userspace libusb: no host driver, no interface, no address. It works on any host. So the cable channel got
 a second transport not as another way to type commands, but as the only one that survives a host that cannot do USB
@@ -164,7 +167,7 @@ shell therefore looks dead after a composition change until the host says otherw
 
 ```sh
 ip link set <if> up
-ip addr add 192.168.42.99/24 dev <if>
+ip addr add <host-ip>/24 dev <if>
 ```
 
 **Only one adb server can own the device.** An unprivileged server on the default port 5037 — the one with a udev

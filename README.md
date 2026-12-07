@@ -209,7 +209,7 @@ installed and no partition was written; § 21.8 has the table, the trade and the
    may ever write, and only with an explicit owner go-ahead. Never issue `fastboot getvar` at this handset: it
    resets the USB stack and can brick the phone. A Phase-0 run now asks the modem for a warm reset and comes back
    on its own — into **Diana**, not Android, since `boot` holds our image. If it instead parks, hold Power.
-7. There are **two** root-ish shells today: `ssh root@192.168.42.1` over the cable (uid 0) and, when the gadget has
+7. There are **two** root-ish shells today: `ssh root@<rndis-ip>` over the cable (uid 0) and, when the gadget has
    the adb function enabled, `adb shell` on the same cable (uid 2000) — the second one exists because **macOS has no
    RNDIS driver and cannot reach the handset any other way** (`docs/09-adb-and-the-two-channels.md`). Wi-Fi comes up
    **by itself from `/init` on the flashed image** (`docs/10-the-flash-write-is-a-bootloader-job.md` § 10.7,
@@ -298,7 +298,7 @@ lucina-init`, 113 host tests, `Board::Startim1` named only from the command line
 zero-byte ramdisk until Phase 1.
 
 What answers on the handset's USB bus today is **Diana, from the flash** — the shell is `uid=0(root)` on
-`192.168.42.1`, and `adb` answers on the same cable as `uid=2000` once the gadget carries the adb function (it is
+`<rndis-ip>`, and `adb` answers on the same cable as `uid=2000` once the gadget carries the adb function (it is
 the vendor `adbd`, in the image built that evening; `docs/09-adb-and-the-two-channels.md`). The bare-metal Phase-0
 kernel is what the USB console work runs, and it runs
 from DRAM (`fastboot boot`), which is how it is tested without spending a write. The image that carries the shell —
@@ -385,7 +385,7 @@ not work here** (`docs/15-360-dp-and-a-glass-that-goes-dark-by-itself.md`).
 * **`iwpriv` on this driver**: none of the private ioctls its strings advertise are registered
   (`wlan0: no private ioctls`). Read state from `iwconfig` and `dmesg`.
 * **The cable shell from a Mac**: macOS has **no RNDIS host driver** — the handset appears as `283b:2054` and no
-  interface is created, so `192.168.42.1` does not exist there. Use `adb` on the same cable, which is userspace
+  interface is created, so `<rndis-ip>` does not exist there. Use `adb` on the same cable, which is userspace
   libusb (`docs/09-adb-and-the-two-channels.md`).
 * **A software route into fastboot from a healthy `boot`**: every `adb reboot bootloader` recipe here went through
   Android's init, which no longer runs. `/proc/sys/kernel/restart_cmd` is absent, `kexec` has zero hits in

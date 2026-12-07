@@ -125,7 +125,7 @@ the stock vendor kernel (3,535,780 B, the same size as `firmware/zImage`'s kerne
 written, and the write was confirmed by hashing the partitions on the device rather than by trusting `OKAY`:
 
 ```
-$ ssh root@192.168.42.1            # no key press, no fastboot, no adb: it boots here by itself
+$ ssh root@<rndis-ip>              # the handset's own address on the cable; no key press, no fastboot, no adb: it boots here by itself
 Linux lucinaos 2.6.38.6+ #1 PREEMPT Sat Jun 8 14:57:28 CST 2013 armv7l GNU/Linux
 uid=0(root) gid=0(root)
 $ for p in 10 13; do dd if=/dev/mtdblock$p bs=1024 count=4970 | sha256sum; done

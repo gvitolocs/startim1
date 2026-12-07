@@ -78,7 +78,7 @@ here) resets the handset, and if the partition LK tries to boot is unreadable it
 
 Wi-Fi, RAM-only, re-run after every boot (prints the SSH address; the passphrase never lands in this repo):
 ```
-SSID="<your SSID>" PSK="<your passphrase>" WIFI_IP=192.168.100.200 ./scripts/startim1-wifi.sh
+SSID="<your SSID>" PSK="<your passphrase>" WIFI_IP=<a free address on your network> ./scripts/startim1-wifi.sh
 ```
 It mounts `/system` read-only, loads `librasdioif.ko` then `ar6000.ko` — the AR6003 does not enumerate on `mmc1`
 until that second `insmod` — starts `wpa_supplicant -D wext` with a config that has **no** `ctrl_interface` line
@@ -167,7 +167,11 @@ that is how the serial 17/18/19 table was produced.
 * Boot format: `docs/02-boot-chain.md` (page 2048, kernel `0x00208000`, tags `0x00200100`, ramdisk `0x04000000`).
 * Kernel symbols: `kernel/kallsyms.txt`; image base `0xC0008000` in `firmware/Image.raw`.
 * Root evidence: `docs/03-root-diary.md` (`uid=0(root) gid=0(root)` output included).
-* The shell today is **two shells, both on the cable and one over the air**. `ssh root@192.168.42.1` — Diana's
+* **No addresses ever.** `<rndis-ip>` is the handset's own address on the USB RNDIS link — read it with
+  `ip addr show usb0` over `adb shell`; `<wifi-ip>` is the address you gave it on your network; `<host-ip>` is one
+  you put on the host side of that link yourself. If a document appears to need a literal address, it needs this
+  line instead.
+* The shell today is **two shells, both on the cable and one over the air**. `ssh root@<rndis-ip>` — Diana's
   `lucina-sshd` on the RNDIS link, uid 0 — is the root channel; its host key is
   `SHA256:hEJpSwY/7zhlqD0XZhHEu1tX+PoY/NbuHd30gSSoY1A` (ed25519, measured 2026-12-05, and the same bytes answer on
   the Wi-Fi address, which is how a new interface gets trusted without `StrictHostKeyChecking=no`). `adb shell` also
