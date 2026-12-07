@@ -195,9 +195,10 @@ layout all ran on armv7.
 | a pass with nothing new | 1,980 us | 8 us | 0 rects, 0 px | 3,002 us | 1,444 KiB |
 | a pass after a touch | 9,740 us | 10 us | 0 rects, 0 px | 10,541 us | 1,444 KiB |
 
-A whole screen is 34 ms of draw and present, so a first paint is one frame at the 8–12 fps that moving a hand already
-costs this panel (§ 31 of the private notes; the public figures are not comparable, because every `fps` in
-`docs/14`–`docs/18` is a loop-tick rate — `docs/20` § 20.2). After that first frame the app writes only what changed,
+A whole screen is 34 ms of draw and present, so a first paint costs about what one moving frame already costs this
+panel — measured at 36.24, 37.96 and 44.39 ms at 22.2, 21.6 and 18.4 fps while a page turns (`docs/20` § 20.3). It is
+not comparable with the per-frame figures in `docs/14`–`docs/18`, because every `fps` there is a loop-tick rate and not
+a paint rate (`docs/20` § 20.2). After that first frame the app writes only what changed,
 which is why the passes that follow cost microseconds and not milliseconds: 8 us and 10 us of present against
 19,132 us. **1.4 MiB resident is the number that made this crate possible where the engine is not.**
 
