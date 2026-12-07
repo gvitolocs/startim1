@@ -292,6 +292,28 @@ that is how the serial 17/18/19 table was produced.
   short-circuits. Page 0 of `/dev/fb0` matched the host render at **100.00 % of 153,600 px, worst channel error 0**;
   nobody's eyes were on the LCD, nothing launches the app, there is no keyboard to type an address with, and **no
   NAND partition was written**.)
+* **The reader opens pages off the memory card, and the rule that makes that safe runs twice**:
+  `docs/24-the-reading-library-on-the-memory-card.md`
+  (`fetch::get` is now `fetch::open(url, /* allow_file */ false)` — the boolean is the caller's word that a person chose
+  the address; `file_path()` requires a leading `/`, `read_local()` shares the wire's 512 KiB `MAX_BYTES`
+  (`crates/lucina-net/src/fetch.rs:18`) so the card is not a way around the cap, and an unknown extension is named and
+  refused rather than drawn as markup). **Who may name a local address: the person.** The shelf and a page that is
+  itself on the handset may; **a page off the wire may not link to local storage** — typing an address is a choice,
+  following a link is not — so the refusal happens in `load()` *before any thread starts* and again inside
+  `fetch::open`. No new binary and no daemon were needed: `/init` mounts the card at `/mnt` every boot. To build or
+  refresh the library, **re-run `scripts/startim1-library.sh`** rather than editing a page: it converts this repo's
+  `docs/` with pandoc (`-f gfm -t html5 --standalone`) into `/mnt/lucina-library/diana/`, writes the index with
+  relative hrefs — the case `absolutize` was extended for, and the one a wire page must never get — and re-measures the
+  top page off the live handset. It writes no flash and removes nothing. The shelf is
+  `/data/lucina/net/shelf.tsv`, `title<TAB>url`, **17 rows**, three of them `file://` and first. Installed:
+  **1,796,092 B**, `sha256 e8b2f1fead769a3767d84504eb2ab759cd0d4ee0987e20afa54e315073430071`, mode 755; the suite
+  `crates/lucina-apptest/suites/startim1-net.suite` is **6 cases / 47 steps / 6 pass** on the handset, 40 + 12 tests on
+  the host. Note for anyone pinning a build: the last edit before it was a clippy `collapsible_if` fix with no
+  behaviour in it, and it **changed the digest while the size held** — pin digests, not sizes. Two limits to plan
+  against before proposing anything media-shaped: **the running kernel has no audio path** (`/dev/snd` absent,
+  `/proc/asound/cards` empty, `/dev/lucina-audio-ctl` absent), so the music player and the voice recorder cannot work
+  here at all, and with **8,968 kB free and no swap** the photographs on the card were never attempted; the note
+  exports on it are ink fragments, not prose. Nothing a person keeps on that card is named or measured here.)
 * **An install can leave the handset with no UI, and `reboot` will not fix it from here.** Serial 23 (`docs/20`
   § 20.5) is the evidence: `lucina-appupdate push --install` replaces the binary and reports `no supervised try left,
   reboot to pick it up`, because `init.sh` gives the panel three tries *per boot* and a long-lived boot may have spent
