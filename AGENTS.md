@@ -309,7 +309,10 @@ that is how the serial 17/18/19 table was produced.
   **1,796,092 B**, `sha256 e8b2f1fead769a3767d84504eb2ab759cd0d4ee0987e20afa54e315073430071`, mode 755; the suite
   `crates/lucina-apptest/suites/startim1-net.suite` is **6 cases / 47 steps / 6 pass** on the handset, 40 + 12 tests on
   the host. Note for anyone pinning a build: the last edit before it was a clippy `collapsible_if` fix with no
-  behaviour in it, and it **changed the digest while the size held** — pin digests, not sizes. Two limits to plan
+  behaviour in it, and it **changed the digest while the size held** — pin digests, not sizes. The same gate's
+  shellcheck step earned its place on this work: `startim1-library.sh` hung each paragraph's argument on its last
+  `printf` while the `%s` sat in the first, so the generated index page printed *"read off herself on ."* —
+  syntactically perfect, semantically hollow, and `sh -n` cannot see it. Two limits to plan
   against before proposing anything media-shaped: **the running kernel has no audio path** (`/dev/snd` absent,
   `/proc/asound/cards` empty, `/dev/lucina-audio-ctl` absent), so the music player and the voice recorder cannot work
   here at all, and with **8,968 kB free and no swap** the photographs on the card were never attempted; the note

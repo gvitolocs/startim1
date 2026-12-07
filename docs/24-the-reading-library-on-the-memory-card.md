@@ -100,10 +100,11 @@ Two details, both of them the honest reading rather than the convenient one:
 
 One repeatable script builds what the reader reads. It runs from a checkout of this repository and writes to the card.
 
-* It converts the **23 published markdown documents of this repository** — from its own `docs/`, via pandoc,
-  `-f gfm -t html5 --standalone` — into `/mnt/lucina-library/diana/*.html`. The card holds **24 files across
-  896 KiB** in that directory (§ 24.7), as counted by the run that built this shelf; and because the script reads
-  `docs/`, re-running it after a document lands is what puts that document on the card — this one included.
+* It converts the **published markdown documents of this repository** — from its own `docs/`, via pandoc,
+  `-f gfm -t html5 --standalone` — into `/mnt/lucina-library/diana/*.html`. The card holds **25 files across
+  928 KiB** in that directory (§ 24.7), counted after this document itself landed in `docs/` and was therefore carried
+  by the next run; and because the script reads `docs/`, re-running it after a document lands is what puts that
+  document on the card — this one included.
 * It writes an index page with **relative hrefs**. That is the § 24.4 case the browser was extended for, and it is also
   the case § 24.3 exists to make impossible for anybody but the owner: a page on the handset may link into the handset.
 * It generates one top page whose every figure was **measured live off the handset at the moment the script ran**: the
@@ -143,8 +144,8 @@ after the next one.
 | what | measured |
 |---|---|
 | the installed program | **1,796,092 B**, mode **755**, `sha256 e8b2f1fead769a3767d84504eb2ab759cd0d4ee0987e20afa54e315073430071` |
-| the library on the card | **24 files / 896 KiB** in `diana/`, plus a **5,122 B** index |
-| a card page, read on the handset | `--read file:///mnt/lucina-library/index.html` → `10 blocks, 3 links, 4377 chars: What this handset holds` |
+| the library on the card | **25 files / 928 KiB** in `diana/`, plus a **5,148 B** index |
+| a card page, read on the handset | `--read file:///mnt/lucina-library/index.html` → `10 blocks, 3 links, 4404 chars: What this handset holds` |
 | the suite, on the handset | `crates/lucina-apptest/suites/startim1-net.suite` — **6 cases, 47 steps, 6 pass** |
 | the host tests | **40** in `lucina-net`, **12** in `lucina-app-net` |
 
@@ -166,6 +167,14 @@ written.**
 digest. A case that checks `size` alone would have passed over a rebuild of different bytes, and a case that checks
 only that the app runs would not have noticed either; `startim1-net.suite` pins the digest, so 47 steps on the handset
 are evidence about *these* bytes — the same reason `docs/13` § 13.2 hashes a push at both ends before anything is run.
+
+**The index page shipped with holes, and a semantic check is what found them.** The first two versions of the generated
+page read *"Diana, read off herself on ."* and *" documents, read off the memory card"* — the figures were missing. The
+script builds a paragraph out of one `printf` per source line and had hung each argument on the **last** line while the
+`%s` sat in the first; POSIX `printf` fills a missing operand with an empty string and ignores an unused argument, so
+the page came out grammatical and hollow. `sh -n` cannot see it, because the script is syntactically perfect, and the
+card looked fine until it was read. That is the fast-check's shellcheck step (`SC2182`/`SC2183`) earning its place in a
+gate that is otherwise about Rust.
 
 ## 24.8 What does not work, stated plainly
 
