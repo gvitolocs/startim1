@@ -102,7 +102,7 @@ One repeatable script builds what the reader reads. It runs from a checkout of t
 
 * It converts the **published markdown documents of this repository** — from its own `docs/`, via pandoc,
   `-f gfm -t html5 --standalone` — into `/mnt/lucina-library/diana/*.html`. The card holds **25 files across
-  928 KiB** in that directory (§ 24.7), counted after this document itself landed in `docs/` and was therefore carried
+  864 KiB** in that directory (§ 24.7), counted after this document itself landed in `docs/` and was therefore carried
   by the next run; and because the script reads `docs/`, re-running it after a document lands is what puts that
   document on the card — this one included.
 * It writes an index page with **relative hrefs**. That is the § 24.4 case the browser was extended for, and it is also
@@ -144,12 +144,12 @@ after the next one.
 | what | measured |
 |---|---|
 | the installed program | **1,796,092 B**, mode **755**, `sha256 e8b2f1fead769a3767d84504eb2ab759cd0d4ee0987e20afa54e315073430071` |
-| the library on the card | **25 files / 928 KiB** in `diana/`, plus a **5,148 B** index |
+| the library on the card | **25 files / 864 KiB** in `diana/`, plus a **5,148 B** index in a **32 KiB** cluster — **928 KiB** for all of `/mnt/lucina-library` |
 | a card page, read on the handset | `--read file:///mnt/lucina-library/index.html` → `10 blocks, 3 links, 4404 chars: What this handset holds` |
 | the suite, on the handset | `crates/lucina-apptest/suites/startim1-net.suite` — **6 cases, 47 steps, 6 pass** |
 | the host tests | **40** in `lucina-net`, **12** in `lucina-app-net` |
 
-Three readings out of that table deserve the sentence each.
+Four readings out of that table deserve the sentence each.
 
 **The `--read` line is § 24.4 proving itself.** It is `docs/23` § 23.4's first door aimed at a card instead of a wire,
 and it answers in the same form as the first live reading in `docs/23` § 23.6 did: 10 blocks of prose and **3 links** —
@@ -161,6 +161,13 @@ tappable.
 `docs/23` § 23.1 quotes. It went in as a file under `/data/lucina/apps`, at mode 755, and the digest above is
 **identical at both ends of the transfer** — the rule `docs/23` § 23.5 runs every copy by. **No NAND partition was
 written.**
+
+**The library's two size figures answer two questions.** 864 KiB is `du -sk /mnt/lucina-library/diana`; 928 KiB is
+`du -sk /mnt/lucina-library`, and the 64 KiB between them is not a directory somebody forgot — it is vfat rounding
+every allocation to its cluster size, so the 5,148-byte index occupies 32 KiB and the library's own entry another
+32 KiB. Allocated and counted bytes are different measurements, and this document first printed the parent's figure
+under the child's name. Re-reading the handset the next day caught it: the command was right the whole time, and what
+was wrong was which path its argument had.
 
 **The suite pins a digest, and one edit explains why.** The last source change before the build was a clippy fix — a
 `collapsible_if` rewritten as a let-chain, with no behaviour in it at all. It left the length identical and moved the
