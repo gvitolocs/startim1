@@ -182,8 +182,16 @@ works in both directions.
 
 ## 12.8 Not proven
 
-* **The keypad has never been used on the glass.** `7x27a_kp` — MENU / BACK / SEARCH / HOME on `event2`/`event3` —
-  is handled in code and unit-tested on the host, and no such key has been pressed against the panel on the handset.
+* **The keypad has never been used by a hand on the glass, and has been driven on it by a suite.** `7x27a_kp` —
+  MENU / BACK / SEARCH / HOME on `event2`/`event3` —
+  is handled in code and unit-tested on the host, and when this line was written no such key had been pressed against
+  the panel on the handset. That changed with `startim1-glass.suite`, which injects `key:102`, `key:139`, `key:158` and
+  `key:217` on the handset and asserts what the panel reports back (`docs/19` § 19.5). Two things made that harder than
+  expected, both in `docs/26` § 26.2: **the input topology was wrong in these pages** — `event2`
+  carries the keypad, `event3` the volume pair, `event6` the power key, and the kernel silently drops an injected code
+  that the node it is written to does not claim in its `B:` mask, so a step writing KEY_POWER to `event2` "passed" while
+  the device ignored it — and every keypad result since is a byte written to the vendor node by a test tool. No human
+  finger has pressed one of these keys against this UI.
 * **The `--raw` trace is a debugging view, not a measurement.** Its output is stderr, stderr is unbuffered, and the
   loop has 13 ms to a frame; with the flag off the same build measured 25.8 then 26.8 fps over the
   following frames, unchanged from `docs/14`'s steady state. With it on, the writes are inside the frame budget.

@@ -60,8 +60,11 @@ Two independent proofs, because neither is enough alone.
 running process was exec'd from the file the installer wrote, not from the retired inode it replaced. `pgrep` does not
 exist on this image, which is why the walk is over `/proc/*/exe`.
 
-*Behaviour:* only the new code prints these lines, and they came from the supervisor's own process, not from a test
-instance:
+*Behaviour:* only the new code prints these lines. What an earlier version of this sentence added — that "they came
+from the supervisor's own process, not from a test instance" — is not supported by anything in § 22.2: the supervised
+restart there **failed** (`no supervised try left`), the panel was then started by hand with the `setsid` line above,
+and these three lines carry no pid of their own. So they are the running panel's output, and they are not evidence of
+supervision — which is the point § 22.2 makes and this bullet must not undo:
 
 ```
 panel: agenda pre-drawn on an idle tick in 758 ms: a turn into it no longer pays its backdrop inside the first frame
@@ -69,9 +72,13 @@ panel: notification pre-drawn on an idle tick in 93 ms: …
 panel: every page has its field; the bake scratch is returned
 ```
 
-758 ms rather than the 398 ms § 21.8 measured on the host path: the boot was contended, another lane was using the
-handset, and one Cortex-A5 core is one core. The **shape** is what the proof rests on — one still tick pays for the
-photograph, the page without a photograph pays 93 ms.
+758 ms rather than the 398 ms § 21.8 measured — **on the handset too**, which an earlier version of this sentence got
+wrong by calling § 21.8 a host path: `docs/21:222` prints "On the handset:" above that table, and it is § 21.1–§ 21.5
+that use the host-only instrument (§ 21.6's limits). So this is a near-doubling of the same call on the same class of
+device, and the explanation offered here — the boot was contended, another lane was using the handset — is a
+plausible circumstance rather than a measurement: no `/proc/stat` sample or task-state census was taken around either
+run. What it rests on is the **shape**, which is unaffected by the multiplier: one still tick pays for the photograph,
+and the page without a photograph pays 93 ms.
 
 ## 22.4 The turn, on the shipped build
 
@@ -118,13 +125,23 @@ of 108 ticks at 21.6 fps, 37.88 ms drawing + 6.3 ms writing, worst 121 ms, and a
 happens to be finishing, and a report window can land in the tail of the previous case's animation.
 
 **The threshold stayed where it is.** Loosening a floor because one run dipped under it is how a real regression gets a
-free pass; what belongs in the record is the set of runs, not a number that makes them agree. This is § 31.6 item 4 in
-the private notes — the case needs a gesture-scoped window rather than a clock-scoped one, and this handset has no
-vsync to time against (`docs/14` § 14.1).
+free pass; what belongs in the record is the set of runs, not a number that makes them agree. The reason is stated
+here rather than delegated: the case needs a gesture-scoped window rather than a clock-scoped one, and this handset has
+no vsync to time against (`docs/14` § 14.1), so no threshold makes this step mean "the turn was smooth" — only
+`draw_ms` and `worst_ms` describe the frames themselves. An earlier version of this paragraph cited § 31.6 item 4 of
+the private bring-up notes for that reasoning, which a reader of this repository cannot check. **The floor did move
+eventually, and the record says why rather than hiding it:** when serial 30's build measured 89, 112, 97 and 115 ticks
+on the same binary against `ticks >= 100`, the floor was not merely inconvenient, it contradicted the same case's own
+`fps >= 12` step (a five-second lit window makes 100 ticks a 20 fps floor, and 18.4–22.2 fps is what this project
+calls a good build). It is now 60 — the case's own 12 fps — with the expensive measurement kept in the comment above
+it. `docs/26` § 26.5.
 
 ## 22.6 What serial 24 does not fix
 
-* **The cold wake and a process's first frame stay at ~380 ms.** The page already on the glass is drawn by that frame
+* **The cold wake and a process's first frame stay at ~380 ms** — the host-path instrument's number (§ 21.2's
+  `380.9 cold`); on the glass the panel reports `first frame 579.545 ms after open` (`docs/15` § 15.6, and 575.96 ms in
+  the log on this handset on 2026-12-08), so the figure to quote for a phone is ~578 ms, not ~380. The page already on
+  the glass is drawn by that frame
   whether or not a bake happened, so no amount of rescheduling moves it. That is `docs/21` § 21.8 item 2: a cheaper
   blur.
 * **The 398 ms is still spent** — on a tick that was idle. Nothing is lost, but a finger that goes down during that
@@ -141,7 +158,10 @@ next. The build tree this binary came from carries 29 modified `crates/lucina-gl
 uncommitted work**, and 18 of them differ by more than whitespace and trailing commas — checked by hashing each file
 with whitespace and punctuation stripped, old against new, since `cargo fmt` alone would not move that hash. Serial 23
 and serial 24 were both built from that same state, so the *device* difference between them is this lane's `panel.rs`
-and nothing else — the before/after above is sound.
+and nothing else — the before/after above is sound, **on one condition that was not itself recorded**: that the other
+lane's 29 files did not change between the serial-23 build and the serial-24 one. No per-serial hash of
+`crates/lucina-glass/**` exists, so the common-mode argument rests on the two builds having been taken from the same
+working tree in the same hour rather than on a digest that proves it.
 
 But **the merged tree does not contain that other lane's core work, so a binary built after the merge is not the binary
 on this handset.** Anyone comparing a future release against § 22.4's figures has to account for that, and the honest

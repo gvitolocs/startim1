@@ -120,15 +120,23 @@ blur had never been priced before this run:
 | `paint_backdrop` (whole page) | 1.868 | 12.2 |
 
 259.384 ms is **6.7× the cost of rasterizing an entire page** (36–44 ms), at 1688.7 ns/px against the 236–290 a page
-averages — the most expensive single operation ever measured on this board. And the thing it exists to serve, `glass`,
+averages — the most expensive single operation ever measured **by this instrument**. Not "on this board": § 21.6's
+limits say §§ 21.1–21.5 run on the host path with no framebuffer, so this is the cost of the call, and the milliseconds
+a hand sees are § 21.8's on the glass. And the thing it exists to serve, `glass`,
 which composites that field under a card with its rim, is the second cheapest line on the list. So the cost is not the
 frosted card. It is the field the frost reads, baked **inside the first frame of a move the hand has already made**.
 
-Two independent confirmations came out of the same artifact. The wake line says the first frame a process makes is
-**380.9 ms** and the same frame one tick later is **28.29 ms** — thirteen times — and nothing changes between them except
-that a backdrop now exists. And `docs/18` § 18.12 had already noticed the shape of it without the cause: *"the ~400 ms
+Two readings of one artifact, which is not the same as two confirmations — the run is a single binary on a single host
+path, and between the two frames the glyph and blend caches warm as well (§ 18.3 names that as a cost of exactly this
+shape), so "nothing changes except the backdrop" is an inference from the code rather than a held-constant experiment.
+The wake line says the first frame a process makes is
+**380.9 ms** and the same frame one tick later is **28.29 ms** — thirteen times. And `docs/18` § 18.12 had already
+noticed the shape of it without the cause: *"the ~400 ms
 frame in every pass is the first paint building the blurred backdrop"*, and *"the swipe outliers of 515–1382 ms are a
-turn to a screen whose plates were never built."* This run names the plate and prices it.
+turn to a screen whose plates were never built."* This run names the plate and prices it. **§ 18.12's second clause is
+now retracted there**: no report in this repository carries 515 or 1382 ms, the table in § 18.7 has no `worst` column,
+and the swipe pass is *defined* as exercising screens whose plates were never built, which made its slowest frame
+circular evidence for that cause.
 
 **The ramp is a different problem.** After the bake, a turn's ticks climb 12 → 71 ms across the move. While
 `stage.moving` is `Some`, `regions()` takes the structural full pass (`crates/lucina-app-glass/src/regions.rs:494`) and
@@ -248,7 +256,11 @@ What this does not do, stated so nobody has to rediscover it:
 * **The bake still costs 398 ms**, now on a tick that was idle. Nothing is lost — the glass already holds the settled
   frame, and the kernel queues events while the loop is inside the call — but a finger that goes down during that
   stretch is answered up to 400 ms late. That is the argument for one page per tick rather than a pass over all pages.
-* **The cold wake and a process's first frame stay at ~380 ms.** The page on the glass is skipped, because the first
+* **The cold wake and a process's first frame stay at ~380 ms — on the host path.** That figure is § 21.2's
+  `380.9 cold` row, from the instrument with no framebuffer; this section's own table is a handset run and has no wake
+  row, so nothing here re-measured it on the glass. What the glass reports for the same event is `first frame 579.545
+  ms after open` (`docs/15` § 15.6) and 579.19 ms (`docs/20` § 20.5), and the panel in the log on the handset today
+  prints 575.96 ms. The page on the glass is skipped, because the first
   frame the panel makes draws that page whether or not a bake happened; moving the cost earlier cannot make it smaller.
   Item 2 is what removes it.
 * **A turn is still a whole page per tick** (§ 21.5). After this, agenda's mean is 45.68 ms against a 33 ms deadline.

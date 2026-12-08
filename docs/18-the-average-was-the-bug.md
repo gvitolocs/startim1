@@ -81,13 +81,30 @@ finger drives really do move.
 
 ## 18.5 Cause three: a frame costs the bytes it moves, not the pixels it touches
 
-This one was found by being wrong first, and the wrongness is the finding. Serial 18 cut a drag from 112,115 px a
-frame to 84,512 — 25 % fewer pixels — and the frame went 32.91 ms to 28.42 ms. **A quarter of the pixels bought a
-tenth of the time.** Cutting pixel count was a reasonable theory, and it did not explain the cost.
+This one was found by being wrong first, and the wrongness is the finding — though the numbers this section carried for
+it were from a run whose report is no longer kept. It used to read: serial 18 cut a drag from 112,115 px a frame to
+84,512 — 25 % fewer pixels — and the frame went 32.91 ms to 28.42 ms, "**a quarter of the pixels bought a tenth of the
+time**". Those four figures appear nowhere else in this repository; the report line they came from is gone, and the
+table in § 18.7 — same handset, same script, the same two serials, measured with the instrument this document exists to
+introduce — gives **111,967 → 86,676 px (−23 %) against 56.07 → 18.66 ms of drawing (−67 %)**. The first two numbers are
+within a rounding of § 18.4's, the time is not: the surviving session says the opposite of a tenth, and the stronger
+thing besides.
 
-What explains it is memory traffic: the whole-page backdrop copy, the rects lifted back into the canvas, and
-`write()` doing `comp.rows(*r).to_vec()` — a fresh allocation and another 338 KB copied — before a single pixel was
-handed to the framebuffer. Serial 19 therefore changed the path rather than the count:
+So the conclusion holds and the arithmetic underneath it changed. Twenty-three percent of a pixel count cannot pay for
+sixty-seven percent of a frame's time under any per-pixel price, which is the point cause three was making: what a
+frame costs is the **number of passes made over its pixels**, not a count of them. A plate pays § 18.3's 768 float
+operations per row of at most 89 px whether the plate moved four columns or four hundred, so shrinking the dirty area
+removes whole passes and not merely a fraction of a raster — and that is why a modest cut in pixels moved the frame so
+much more than proportionally.
+
+What is **not** measured here is a single-variable test, and this section should not be read as having one. The closest
+the record comes to a control is serial 18 → serial 19, which changed the path while leaving the pixels where they
+were: 86,676 → 85,951 px, and the **average did not move** (18.66 → 18.05 ms) while the tail and the write did (147 of
+412 late → 54 of 411, 5.56 → 3.75 ms of writing). That is what fixing memory traffic looks like — the worst frames and
+the bytes to the framebuffer, not the mean — and it is the honest form of the claim. The mechanism is the one read out
+of the code: the whole-page backdrop copy, the rects lifted back into the canvas, and `write()` doing
+`comp.rows(*r).to_vec()` — a fresh allocation and another 338 KB copied — before a single pixel was handed to the
+framebuffer. Serial 19 therefore changed the path rather than the count:
 
 * `clear()` became **clip-aware**: it clears what is about to be drawn instead of the page.
 * `Canvas::paint_backdrop()` copies **only the clip**, where the old code did a `px.copy_from_slice` of all 153,600 px.
@@ -119,6 +136,15 @@ Same handset at uptime ~47,000 s (warm, not freshly booted), same script, and **
 time** — the condition § 18.9 is about. Serial 17 and serial 18 were still sitting in
 `/data/lucina/update/staged/` on the handset, so nothing was rebuilt or reflashed to produce this table; each serial
 came back from its staged bundle and was measured again.
+
+That route is closed, and a reader should know it before trying to check this table: `/data` was pruned since, and
+`docs/25` § 25.1 measures what a rebuild yields instead of the artifact — **serials 17 and 18 are unrecoverable as
+bytes**. Every serial-17 and serial-18 cell below is therefore a one-time record of binaries that no longer exist
+anywhere, with no digest published for them, not a run that can be repeated. The serial-19 column is the one that can:
+its payload survives in `update/staged/19` and its glass is `c78ce50c…`, the digest `docs/25` rebuilds to this day.
+`exactly one panel at a time` and `--screen-off 0` were the practice of these runs and are not fields in the lines
+printed above — which is the gap § 19.4 was written to close, and today `startim1-glass.suite` asserts both
+(`only`/`alive` in a case of its own, and a `dark` count beside every rate a `panel` step reports).
 
 | pass | metric | serial 17 | serial 18 | serial 19 |
 | --- | --- | --- | --- | --- |
@@ -235,11 +261,22 @@ before each move, nothing written to flash.
 
 * **This is not 30 fps under a finger.** A drag averages 18.05 ms of drawing against a 33 ms budget, and **54 of 411
   drag frames plus 136 of 253 turn frames still miss the deadline**. The stutter got smaller. It is not gone.
-* **`worst` is not smoothness, and the report does not yet separate the two.** The ~400 ms worst frame appears in
-  *every* pass, rest included, and it is the **first paint** building the blurred backdrop once — the panel's own
-  `first frame 563–578 ms after open`. The swipe pass's 515–1382 ms outliers are a page turn to a screen whose plates
-  were never built. Both are one-off costs, not frames that missed by 7 ms; reading `worst` as a stutter figure would
-  be wrong, and nothing in the report line labels them yet.
+* **`worst` is not smoothness, and a report line cannot say which kind of frame it is.** What has an artifact behind
+  it: § 18.2's line is the only `worst` this document publishes from those runs — `worst 400.9 ms` from a wiggle pass
+  on serial 19 — and `first frame … ms after open` is a line the panel prints on every boot, 579.545 ms in
+  `docs/15`, 579.19 ms in `docs/20`, 575.96 ms in the handset's log today. What was inferred from those and never
+  separated: that the ~400 ms *is* that first paint. The units differ — `worst` is the top of a draw-cost
+  distribution, the other is wall clock from `open()` — and § 18.7's three passes run against one long-lived panel, so
+  a first paint can only land in the first pass; a worst frame in a `rest` pass cannot be it. Also retracted here: the
+  **"swipe pass's 515–1382 ms outliers are a page turn to a screen whose plates were never built"**. No report in this
+  repository carries 515 or 1382 — the swipe rows above print fps, px/frame, drawing+writing ms and missed deadlines,
+  and no `worst` — and the pass table at § 18.2 *defines* the swipe pass as exercising screens whose plates were never
+  built, so quoting that pass's slowest frame as the evidence for that cause was circular reasoning wearing a number.
+  Reading `worst` as a stutter figure is still wrong. What it costs is now measured with a control instead: a turn's
+  opening tick is 385–408 ms entering a page that has a backdrop and 56 ms entering one that does not
+  (`docs/21` § 21.4), which is why the bake moved to an idle tick (§ 21.8, on the glass: 46–48 ms), and a `panel` step
+  in the test suite prints the window's `dark` count beside every rate so a quiet screen cannot be quoted as a frame
+  rate.
 * **The next steps are named, not done.** A transition cache holding the leaving screen's pixels, and building a
   screen's plates before the slide starts, are what the swipe histogram points at. Neither is written.
 * **The 22.4 → 2.7 ns/px figure is a host measurement** (the 4,806 px box of § 18.3). The handset's numbers are the

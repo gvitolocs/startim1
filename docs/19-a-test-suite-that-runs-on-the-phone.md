@@ -117,13 +117,18 @@ was measured. `--json` prints the tally as one machine-readable line for the hos
 It found four things, and three of them were about the tools rather than the release.
 
 **The panel's self-report is not a window, not a frame rate, and not on a schedule.** `panel:` blocks — the ones
-`docs/14` and `docs/18` quote — come from `report()`, and the reason a suite cannot read one is six lines of the app:
-`frames += 1` sits at `panel.rs:468`, the `if rects.is_empty() { pace(); continue; }` that skips the rest of the loop
-body at `panel.rs:477`, and the report's `if frames.is_multiple_of(300)` at `panel.rs:541` — **below** it. So `frames`
+`docs/14` and `docs/18` quote — come from `report()`, and the reason a suite cannot read one is the order of three
+statements in the loop: the tick counter is incremented, then an idle tick `continue`s past the rest of the body, and
+the report's `if frames.is_multiple_of(300)` test sits **below** the idle skip. (The line numbers this section used to
+give were from an older file, and this repository publishes no `crates/` for a reader to check them against, so the
+control flow is stated instead.) So `frames`
 counts every lit loop tick whether it drew or not (the block says so itself: *"2164/2700 frames did nothing at all"*),
 and a mark is printed only when the tick that lands on 300 happens to have something to draw. Everything else is
 skipped. That is not a cadence but a lottery, and the gaps measured here — 1800, 4200, 9900 and 2100 ticks between
-consecutive blocks in the same hour — are what a lottery looks like.
+consecutive blocks in the same hour — are what a lottery looks like. A **dark** tick is a fourth thing: standby's
+branch increments its own counter and `continue`s before the frame counter is reached, which is why `docs/15` § 15.4
+says the rate under-counts on a blank glass while this section says a lit tick that drew nothing still counts. Both are
+true of different ticks (`docs/26` § 26.10).
 
 Measured, one panel process, counting the log's `frames in` lines: 16 page keys → nothing in 180 s; 60 keys → nothing
 in 60 s; 400 keys → nothing in 70 s; 250 keys → one block; 30 keys with the lamp held at full and the never-dim
@@ -169,17 +174,22 @@ app it measures.
 
 ## 19.5 The four suites, and what the handset answered
 
-Run on the handset, serial 19 installed, 2026-12-06:
+Run on the handset against the release installed on it. The column below is **2026-12-08, serial 30 installed**, and
+every figure in it is a summary line a suite printed on the phone rather than a number copied from the last edit; the
+first run of these files, 2026-12-06 with serial 19 installed, was 8 cases / 26 steps, 11 / 52 in 392 s, 9 / 50 and
+10 / 37 in 185 s, and the growth is the cases this project added since (§ 20.4, `docs/22`, `docs/25`).
 
 | suite | result | what it guards |
 |---|---|---|
-| `startim1-boot.suite` | **8 cases, 26 steps — 7 pass, 1 known-fail** | what a reboot breaks: `/data` mounted with room, six apps still executable, `/dev/fb0`, `/dev/input/event1` and both backlight nodes back from the kernel, fonts present, the two settings still chosen, the clock knowing the year, the log on `/data` and not in `/tmp` |
-| `startim1-glass.suite` | **11 cases, 52 steps in 392 s — 9 pass, 2 known-fail** | the launcher: exactly one panel, the installed bytes against the manifest, three screens' certified pixels, a touch/swipe/page key reaching the glass, `brightness 40/100` becoming lamp `102/255`, the geometry, the free space |
-| `startim1-appupdate.suite` | **9 cases, 50 steps — 9 pass, no known-fail** | the update path, answered by the phone that runs it: the first case is a **relation** (`grep` of the state file against the pinned digest) so a file cannot stay green while describing history instead of a device, then installed identity, state file against the bytes on the flash, nothing half-installed, the artifact in `incoming/` verifying, the staged copies against their records, and two refusals that leave both binaries untouched — and the rollback case that was `known-fail` for two days is now `rollback --check` proving serial 24 from `apps/previous` (`docs/25` §§ 25.3–25.5) |
-| `TEMPLATE.suite` | **10 cases, 37 steps in 185 s — 7 pass, 2 known-fail, 1 skip** | the file an author copies: one case per verb group, a `skip` that stops a case and says why, a parked case, and a `panel` case parked with the § 19.4 reason so nobody writes a suite greener than the app |
+| `startim1-boot.suite` | **8 cases, 30 steps — 7 pass, 1 known-fail** | what a reboot breaks: `/data` mounted with room, six apps still executable, `/dev/fb0`, `/dev/input/event1` and both backlight nodes back from the kernel, fonts present, the two settings still chosen, the clock knowing the year, the log on `/data` and not in `/tmp` |
+| `startim1-glass.suite` | **19 cases, 139 steps in 292 s — 19 pass** | the launcher and the motion: exactly one panel, the installed bytes against the manifest, three screens' certified pixels, a touch/swipe/page key reaching the glass on the node whose `B:` mask actually claims each code, `brightness 40/100` becoming lamp `102/255` and the percent surviving the node value it becomes, the log the panel is writing being the file the suite reads, the bake landing on an idle tick, four turn windows against a deadline, the geometry, the free space |
+| `startim1-appupdate.suite` | **9 cases, 70 steps in 5 s — 9 pass, no known-fail** | the update path, answered by the phone that runs it: the first case is a **relation** (`grep` of the state file against the pinned digest) so a file cannot stay green while describing history instead of a device — it fired on its own on 2026-12-08 and reported **3 pass, 6 FAIL** the moment the handset moved to a serial the pins did not name — then installed identity, state file against the bytes on the flash, nothing half-installed, the artifact in `incoming/` verifying, the staged copies against their records, two refusals that leave both binaries untouched, and `rollback --check` proving **serial 29 from `apps/previous`, two files** (`docs/25` §§ 25.3–25.5, `docs/26` § 26.4) |
+| `TEMPLATE.suite` | **10 cases, 37 steps in 7 s — 8 pass, 1 known-fail, 1 skip** | the file an author copies: one case per verb group, a `skip` that stops a case and says why, a parked case, and the `panel` case that § 19.4 used to park — un-parked, because a report block became a window on a clock and there is a number to assert now |
 
 The one that is *supposed* to fail is the boot suite's `the panel is started by the system, not by an SSH session`,
-which is `docs/18` § 18.11's honest version of a known gap: the panel is kept alive by a shell loop started over SSH,
+which is the honest version of a known gap — `docs/14` § 14.6 and `docs/11` § 11.7 are where that gap is documented
+(§ 18.11 is the rollback bug, which is what an earlier version of this line pointed at): the panel is kept alive by a
+shell loop started over SSH,
 because putting it in `/init` means writing the boot partition, and that needs the owner's explicit word for that
 exact write. The case parks the gap instead of hiding it, and will print `FIXED` the day `/init` names the panel.
 

@@ -137,6 +137,27 @@ promising a rollback, and ask the phone rather than the documentation
 byte-for-byte (386,047 bytes from the first at `0x20` away from the installed file, from a toolchain nobody recorded),
 so `update/staged/<serial>/` is the archive and a bundle must not claim a serial whose bytes it cannot prove.
 
+**Build the panel `--release`, and the daemons `--profile diana`.** Same code, same phone, three runs: a drawing tick
+of 44.73 ms against `diana`'s 52.66 (+18 %), its worst 87.16 against 162.92 (+87 %), a warm first frame 30.87 ms against
+66.32 — at **identical 118,810 px per tick**, so it is 377 ns/px against 443 and not a behaviour change
+(`docs/26` § 26.1). `opt-level = "z"` buys 1.6 MB the panel does not need and spends milliseconds a finger sees. Both
+suites pin the size beside the digest so the next hand that reaches for the tidy profile meets a failing step.
+
+**After an install, before believing one `log` step, ask the running panel where its output goes:**
+```sh
+readlink /proc/<panel pid>/fd/1     # must be /data/lucina/logs/panel.log
+```
+Since serial 28 the updater hands that path to the process it starts, because for two releases it started the panel on
+`/dev/null` — the screen came back fine and every `log` assertion in `startim1-glass.suite` was reading a file the
+running panel had never written (`docs/26` § 26.4). A tail that changes proves the file is alive, not that it belongs to
+the thing under test. **And release *N* runs release *N*−1's restart code** — the updater doing the restart is the one
+already in memory — so a spawn-path fix is proven by the *next* install or by a rollback round trip, never by its own.
+
+**Run a suite with `--report`, never through `tee`**: this busybox has no `/bin/tee` in its PATH, and a run piped
+through a stream that dies prints cases with no tally, which reads as a short suite. `lucina-apptest run <suite>
+--report <path>` writes the transcript on the handset and `<path>.rc` the exit code, so `push` reads both back and says
+*incomplete* when the summary line is absent (`docs/26` § 26.6).
+
 Inject a touch, and read it back from the receiving end (`docs/12` § 12.5 — an `Ok` write proves nothing). Built from
 `crates/lucina-app/src/bin/lucina-sendkeys.rs` for armv7, copied in the same way as any file (`ssh root@… 'cat >
 /tmp/lucina-sendkeys'`, then `chmod 755`):
@@ -160,9 +181,19 @@ measured the hard way. **A second panel on the handset invalidates every number*
 discarded because a `kill` was typed outside the `ssh '…'` quotes, killing host PIDs and leaving the supervisor and its
 panel drawing underneath the binary under test (§ 18.9 — hence the running-panel check in the same command, and the
 script taking the binary and the log directory as arguments so an A/B cannot share a directory; that check is
-`ls -l /proc/[0-9]*/exe | grep -c app-glass`, because **this image has no `pgrep`**). And **`worst` is not smoothness**:
-the ~400 ms frame in every pass is the first paint building the blurred backdrop (`first frame 563–578 ms after
-open`), and the swipe outliers of 515–1382 ms are a turn to a screen whose plates were never built (§ 18.12). To
+`ls -l /proc/[0-9]*/exe | grep -c app-glass`, because **this image has no `pgrep`**). And **`worst` is not smoothness,
+and a report line cannot tell you which frame it was.** § 18.12 used to explain the ~400 ms as the first paint building
+the blurred backdrop and the "515–1382 ms" swipe outliers as a turn to a screen whose plates were never built: neither
+attribution had an artifact behind it — § 18.7's table has no `worst` column, those two ranges appear nowhere in the
+repo as data, and the pass that produced the outliers is *defined* by the cause it was cited proving. The measured
+version is `docs/21` §§ 21.4 and 21.8: a turn's opening tick is 385–408 ms entering a page that has a backdrop and
+56 ms entering one that does not, which is a controlled difference with both cases named, and baking the photograph on
+an idle tick takes it to 46–48 ms **on the handset** (`docs/21` § 21.8's table is a handset run; where `docs/21`
+§§ 21.1–21.5 use the host-only instrument, its § 21.6 says so). **And `/proc/loadavg` is not a busyness signal on this
+handset**: it reads ~8 while the panel sits at rest because the vendor platform's own clients are parked in `D` — 8
+tasks in `D`, 1 in `R`, 93 in `S`, one core, and 10 s of `/proc/stat` showing 33 jiffies user + 85 system against 866
+idle, i.e. 11.8 % busy. So never argue a frame cost from a load average, including the 8.15 that used to be quoted as
+the price of holding the retained canvas (`docs/14` § 14.4). To
 compare serials without a rebuild, the earlier bundles used to sit in `/data/lucina/update/staged/` on the handset —
 that is how the serial 17/18/19 table was produced. **Since 2026-12-08 that route holds serials 19, 23 and 24 only**:
 `/data` was pruned from 38,260 to 119,916 KiB free, and serial 17's payload exists nowhere any more, so a table for
@@ -207,8 +238,11 @@ two bundles in `incoming/`, and clearing that directory took them.
   measurement behind the atomic replacement path, the install that killed itself, five installs including three by
   tap, the `EPIPE` `Aborted`).
 * Frames: `docs/14-from-6-5-to-29-7-frames-per-second.md` (`FB_WAITFORVSYNC` absent and MIPI_DSI/MDP not ticking, so
-  `TICK` is the frame clock; 5 ms of write against ~154 ms of raster; `regions.rs` and `pace()`; the load average it
-  costs; and why the GPU is not a route here. Its § 14.2 panning premise is **retracted** — see `docs/15` § 15.5. Its
+  `TICK` is the frame clock; 5 ms of write against ~154 ms of raster (a whole-page raster is priced at 36–44 ms by
+  `docs/21` § 21.2 on a later build, and nothing in the corpus reconciles the two — read 154 as the serial-14 frame
+  minus its write, not as a constant); `regions.rs` and `pace()`; and the load average it **does not** cost — the 8.15
+  quoted there is the vendor platform's `D`-state clients, per the benchmark rule above; and why the GPU is not a
+  route here. Its § 14.2 panning premise is **retracted** — see `docs/15` § 15.5. Its
   per-frame figures are **averages**, which is what `docs/18` § 18.1 exists to replace).
 * The 360 dp phone and the dark glass: `docs/15-360-dp-and-a-glass-that-goes-dark-by-itself.md` (`DESIGN_W = 360.0`,
   0.889 px/dp, `Stage::phone` with fewer elements; the `lucina-standby` seam in `screen.rs` and the three rules that
@@ -244,8 +278,12 @@ two bundles in `incoming/`, and clearing that directory took them.
   Two things it settled: **the panel's `frames` counter is loop ticks, not drawings** (`frames += 1` above the
   `rects.is_empty()` continue, `report()` below it), so every `fps` in `docs/14`–`docs/18` includes the ticks that
   drew nothing and a watched case gets no block at all (16/60/400 keys → 0, 250 keys → 1); and **a `key:` injected on
-  the digitiser is swallowed without an error**, because `event1` is `EV=9` = `EV_SYN|EV_ABS` with no `EV_KEY` bit —
-  keys go to `event2`, the `7x27a_kp` keypad whose mask is 217/158/139/102.
+  the digitiser is swallowed without an error**, because `event1` is `EV=9` = `EV_SYN|EV_ABS` with no `EV_KEY` bit.
+  **The keypad is three nodes, not one** (`docs/26` § 26.2): `event2` `7x27a_kp` claims 102 HOME / 139 MENU / 158 BACK /
+  217, `event3` — same name, disjoint mask — claims 114/115 volume, and `event6` `7k_handset` alone claims 116 POWER.
+  The kernel drops an injected code the target node does not advertise and `write()` still returns the byte count, so
+  **an injection aimed at the wrong node is silent, and a suite step can be green on that silence**; aim each code at the
+  node whose `B:` mask holds it and read it back with `lucina-sendkeys --echo`.
 * Serials 20–22, the other lamp and the copied turn: `docs/20-the-second-lamp-and-the-turn-made-of-copies.md`. Three
   things it settles, and each one changes what a next step may assume. **The keypad lamp is a second PMIC channel**:
   `/sys/class/leds/keyboard-backlight` is reached by neither `fb0/blank` nor `lcd-backlight`, so `screen.rs` owns both
@@ -256,9 +294,12 @@ two bundles in `incoming/`, and clearing that directory took them.
   "the panel hung" — assert draws, never frames, and a `panel` step reads the newest window closed since the case
   opened it, not the newest line in the file. **A page turn is composed with `paste` row copies, not `blit`**: the
   core's `Transition::compose` costs 500–690 ns per destination pixel — an SDF corner and a bilinear resample — for two
-  full 153,600 px pages every frame, which is 155 ms of zoom-out, drift, leading shadow and rounded edge on a device
-  with a 33 ms tick, so the handset's slide is flat and runs 18.4–22.2 fps at 36.24–44.39 ms instead of 4.1–4.6 fps at
-  200.36–236.22 ms. What is left of a turn is ~46 ms, ~39 ms of it rasterizing the arriving page, and
+  full 153,600 px pages every frame, which is **155 ms of mechanism on a device with a 33 ms tick**: that figure is
+  `blit`'s rate applied to two whole pages, the price of composing a moving page at all, and there is no `rad = 0` fast
+  path so even a flat slide pays it. It is **not** a measurement of the four decorations — zoom-out, drift, leading
+  shadow, rounded edge — whose share was never isolated (`docs/20` §§ 20.3 and 20.7); they were removed, not made cheap.
+  With the copied turn gone the handset runs 18.4–22.2 fps at 36.24–44.39 ms instead of
+  4.1–4.6 fps at 200.36–236.22 ms. What is left of a turn is ~46 ms, ~39 ms of it rasterizing the arriving page, and
   `--panel-parts` on the handset prices it: settled areas pay shadow-and-blit rates (`stack` 32.04 ms at 747.2 ns/px,
   the 0.7%-of-a-page `clock` at 1,395 ns/px against a `fill_rrect` at 45.9), which is `lucina-glass` work and is not
   fixed by another composition trick in `lucina-app-glass`. One correction for anyone reasoning about this board:
@@ -271,11 +312,15 @@ two bundles in `incoming/`, and clearing that directory took them.
   hash for lag: it is in motion only. **A turn's first tick was a blur, and the bake now sits on an idle tick**
   (`docs/21` § 21.8): `Backdrop::ensure` used to make a page's photograph *and* its blurred copy (259.384 ms,
   1688.7 ns/px — 6.7× a whole page raster) inside that frame, which is where the 385–408 ms opening tick came from.
-  Baking on a still tick takes a turn's first frame to 46–48 ms and its worst tick to 68–88 ms on the host path, and
+  Baking on a still tick takes a turn's first frame to 46–48 ms and its worst tick to 68–88 ms — **on the handset**,
+  which is what `docs/21` § 21.8 prints above the table (`docs/21` §§ 21.1–21.5 are the host-only instrument, and
+  § 21.6's limits say so; an earlier version of this line called § 21.8 a host path, which is wrong), and
   **serial 24 is installed** (`docs/22`), where the same measurement on the glass is a worst frame of **54.5/59.4 ms**
   with **0 frames over 100 ms** during turns — against serial 23's 125–162 ms plus a 385–408 ms opening tick. Two
   things survive it: the cold wake
-  and a process's first frame stay ~380 ms, because the page already on the glass is drawn by that frame whether or not
+  and a process's first frame stay ~380 ms — that figure is the host-path instrument's `380.9 cold` row, and on the
+  glass the same event is the panel's own `first frame 579.545 ms after open` (`docs/15`) / 579.19 ms (`docs/20`), so
+  quote the handset number on the handset — because the page already on the glass is drawn by that frame whether or not
   a bake happened, so the only fix for it is a cheaper blur, not a better schedule; and the 398 ms is still spent, on a
   tick nobody is watching, which is what makes it correct rather than free. **While a page moves,
   a frame is a whole page**: an area costing 1.252 ms statically animates at 46.97 ms a tick, and the areas' sums are
@@ -287,9 +332,13 @@ two bundles in `incoming/`, and clearing that directory took them.
   `startim1-serial24.bundle`, the install that printed four successes and then left the dark glass anyway, the
   `setsid env LUCINA_FONT_DIR=… --panel /dev/fb0` line that brought it back, and the two proofs that the running bytes
   are the installed ones — `readlink /proc/<pid>/exe` with no `(deleted)`, plus the `pre-drawn on an idle tick` lines
-  only the new code prints (758 ms / 93 ms on a contended boot, not the 398 ms of the host path). It records the suite
-  as **13 pass / 1 FAIL then 14 pass** on the same binary and explains why the storm threshold stayed where it is: a
-  `ticks >= 100` window is a wall clock, not a gesture. And it states the provenance risk in its own words — the tree
+  only the new code prints (758 ms / 93 ms on a contended boot — **on the handset**: `docs/21` § 21.8's table is a
+  handset run, and only §§ 21.1–21.5 use the host-only instrument, so this is a near-doubling of the same call on the
+  same class of device). It records the suite as **13 pass / 1 FAIL then 14 pass** on the same binary and says why the
+  storm threshold could not be made to mean "the turn was smooth": a `ticks >= 100` window is a wall clock, not a
+  gesture, and this handset has no vsync to time against. **That floor did move later the same week, to 60, and the
+  reason is in `docs/26` § 26.5** — 100 ticks in 5 s is a 20 fps floor sitting inside a case that also asserts 12 fps.
+  And it states the provenance risk in its own words — the tree
   that built this binary carries another lane's uncommitted `lucina-glass` work, so **the merged tree does not
   reproduce the shipped bytes**; compare a future release against § 22.4 knowing that.
 * **A browser runs on the handset, and it is not LucinaNet**: `docs/23-the-web-on-the-handset-and-the-116-mib-that-ruled-the-engine-out.md`
@@ -331,6 +380,16 @@ two bundles in `incoming/`, and clearing that directory took them.
   `/proc/asound/cards` empty, `/dev/lucina-audio-ctl` absent), so the music player and the voice recorder cannot work
   here at all, and with **8,968 kB free and no swap** the photographs on the card were never attempted; the note
   exports on it are ink fragments, not prose. Nothing a person keeps on that card is named or measured here.)
+* **Three keypad nodes, a blinded log, and the audit of the corpus**:
+  `docs/26-three-keypad-nodes-a-blinded-log-and-the-floor-that-was-a-coin-toss.md`
+  (Serials 26–30, and the four things that were broken in the harness rather than in the panel: `event2`/`event3`/`event6`
+  with disjoint masks, and a kernel that drops a code a node does not claim while `write()` returns the byte count;
+  `brightness 3 %` logged for a drag to 4 %; an updater that restarted the screen onto `/dev/null`, which made every
+  `log` step unfalsifiable while the suite stayed green; a volume case asserting a mixer error that had never occurred,
+  because the write **created** the node. Plus the profile A/B that costs 18 % of a frame, `ticks >= 100` flipping on
+  one binary four times, `tee: not found` and the runner-side mirror, and the full-corpus audit: 36 charges, 8 that
+  survived reading the file, 3 that did not, and the `/proc/loadavg` 8.05-against-11.8 %-of-one-core measurement that
+  ended a published explanation in four seconds.)
 * **An install can leave the handset with no UI, and `reboot` will not fix it from here.** Serial 23 (`docs/20`
   § 20.5) is the evidence: `lucina-appupdate push --install` replaces the binary and reports `no supervised try left,
   reboot to pick it up`, because `init.sh` gives the panel three tries *per boot* and a long-lived boot may have spent

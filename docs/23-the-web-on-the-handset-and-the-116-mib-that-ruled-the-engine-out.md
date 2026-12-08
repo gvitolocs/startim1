@@ -32,8 +32,15 @@ file somewhere to live. What the flash side does settle is the route, not the fi
 6 MiB and one bundle at 24 MiB (`record.rs:44` and `:47`), so an engine this size could only ever be copied in by
 hand, outside the update system this project documents.
 
-**RAM is the strong one, and it is not close.** A peak resident set of 118,888 kB — 116 MiB — to draw one 890-byte
+**RAM is the strong one, and it is not close** — with the honest qualification, which is that the peak was not reached
+on this phone's geometry. A peak resident set of 118,888 kB — 116 MiB — to draw one 890-byte
 local file, against `MemTotal: 155420 kB` and `SwapTotal: 0 kB`, with the panel's own program already resident.
+That run rendered `ready 1920x1080` on the build host, 13.5× the pixels of the 320×480 glass, so some of the 55 MiB
+between idle (`rss 63320 KiB`) and peak belongs to a canvas this handset would never allocate: **the defensible claim
+is "an engine whose own idle footprint is 62 MiB does not fit in 155,420 kB alongside everything else on this phone",
+not "this page would cost 116 MiB here"** — and the first is already fatal, because idle is what a browser costs
+before anybody opens a tab. What has not been measured is peak RSS at 320×480, which is the number that would settle
+the size of the gap rather than the fact of it.
 `docs/01-device.md` publishes the kernel's boot line, `Memory: 165MB = 165MB total`; `/proc/meminfo` on the running
 handset is the number a process has to fit inside, and it is 155420 kB. No clean-up buys 116 MiB. An earlier reading of
 the same workload in this session — the one quoted in the commit that lands `lucina-app-net` — was 89,772 kB; both

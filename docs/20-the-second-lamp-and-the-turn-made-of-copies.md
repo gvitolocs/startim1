@@ -96,8 +96,15 @@ clip in both axes — a plate moved 1:1, sampled once per pixel and blended not 
 `fill_rrect` dim over it, and pastes the arriving page's own strip at its pixel offset.
 
 What was given up is documented at the call (`stage.rs:128-129`): the zoom-out of the leaving page, its drift, the
-shadow ahead of the edge, and the rounding of that edge — four decorations that cost **155 ms of blits on a device
-that has 33 ms**. The judgement is stated where the code can carry it: at four frames a second a hand cannot tell a
+shadow ahead of the edge, and the rounding of that edge. **155 ms of blits on a device that has 33 ms** is what this
+passage used to charge those four decorations, and the attribution is wrong in the way this section is otherwise
+careful about: the 155 ms comes from the paragraph above it — `blit` at 500–690 ns per destination pixel across
+**two whole 153,600 px pages** — which is the price of the mechanism, not of what was dressed up on top of it. Since
+`blit` has no `rad = 0` fast path, a flat slide drawn with `blit` pays the same milliseconds. Four decorations were
+removed and the frame went 200.36–236.22 ms to 36.24–44.39; § 20.3's own sentence says "two more changes came with it",
+so the drop is not single-variable and nothing in the record isolates the decorations' share of it — the paragraph
+below prices two further changes made in the same commit. The judgement for
+removing them stands on the frame budget rather than on that number: at four frames a second a hand cannot tell a
 scaled, rounded, shadowed slide from a flat one, and at thirty it would not have to because the cost would not fit.
 
 Two more changes came with it, both measured. The arriving page is drawn only across the columns the glass can show —
@@ -355,6 +362,9 @@ rollback plan.
 * **`--panel-parts` is a host-shaped instrument on a phone.** It prices primitives inside one process on the handset,
   which is the closest thing to a profiler this board offers, but it is not the panel loop and its numbers are not the
   frames a hand sees. § 20.3's per-area table is an argument about where to work next, not a frame-rate measurement.
-* **The 155 ms of decorations were removed, not made cheap.** The handset's slide has no zoom-out, no drift, no
+* **The four decorations were removed, not made cheap — and the 155 ms belongs to `blit`, not to them.** The handset's
+  slide has no zoom-out, no drift, no
   leading shadow and no rounded edge; the core's `compose` still draws all four and is what the gallery and the host
   render, so the two are now visibly different artefacts by design, and this document records which one a phone gets.
+  What § 20.3 corrects is the price tag: 155 ms is `blit` across two whole pages, which a flat slide would also have
+  paid, so no measurement here says how much of it was the decorations.

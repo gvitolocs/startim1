@@ -104,10 +104,20 @@ panel: 300 frames in 11.6 s (25.8 fps)
 panel: 600 frames in 22.4 s (26.8 fps)
 ```
 
-**~25–29 fps where the same handset had reported 6.5, and 8.1 before `regions.rs`.** The cost of holding it is
-visible in `/proc/loadavg`: **8.15**, because ~30 ms of every 33 ms period is the raster itself. That is the ceiling
-this path can reach — with no 2D engine and no vsync to lean on, anything past ~30 fps has to come from drawing fewer
-pixels or from a faster core, not from a better handover.
+**~25–29 fps where the same handset had reported 6.5, and 8.1 before `regions.rs`.** A version of this paragraph
+explained the cost of holding the canvas by pointing at `/proc/loadavg`: **8.15**, "because ~30 ms of every 33 ms
+period is the raster itself". **That explanation is retracted, because the same command refutes it on the same
+phone.** Thirty milliseconds of every thirty-three is 0.9 of one runnable thread on a device whose `/proc/stat` has one
+core row, so it cannot produce a load average of 8; and read on 2026-12-08 with the panel at rest, `/proc/loadavg`
+still says 8.05 while ten seconds of `/proc/stat` move 33 jiffies user and 85 system against 866 idle — **11.8 % of
+the core** — and the task states are 8 in `D (disk sleep)`, 1 in `R`, 93 in `S`, the eight being `voicememo_rpc`,
+`krtcclntd`, `krtcclntcbd`, `kbatteryclntd`, `kbatteryclntcbd`, `kinteractiveup`, `khsclntd` and `kworker/u:3`: the
+vendor platform's own clients, blocked on I/O, which Linux counts in the load average and which have nothing to do
+with the glass. So the number that is quoted here is real and its cause was not: **`/proc/loadavg` is not a busyness
+signal on this handset.** What the retained canvas does cost is measurable and is not the load — the panel's own
+`jiffies` deltas and the drawing milliseconds in the report line, and § 15.6 measures the at-rest version of it.
+That the frame rate has a ceiling is unaffected — with no 2D engine and no vsync to lean on, anything past ~30 fps has
+to come from drawing fewer pixels or from a faster core, not from a better handover.
 
 ## 14.5 Two things that were reported and were not true
 
@@ -146,7 +156,17 @@ evidence behind `docs/11` § 11.3's correction that the shell binary on the hand
   sequence was kill that one pid, `setsid /data/lucina/apps/lucina-app-glass --panel /dev/fb0`. It is the panel
   running now. A supervised re-launch needs a reboot to exercise, which needs the owner to name `boot`
   (`docs/11` § 11.7).
-* **One process, one handset, no floor claimed.** 29.7 fps is a steady-state window on a loaded single core at load
-  average 8.15; nothing here is a frame-rate guarantee or a comparison against another build.
+* **One process, one handset, no floor claimed.** 29.7 fps is a steady-state window on a single core; nothing here is
+  a frame-rate guarantee or a comparison against another build. It is a **tick** rate rather than a picture rate — see
+  § 14.5 and `docs/20` § 20.2 — and the machine was not idle around it: `/proc/loadavg` sat near 8 on this handset even
+  with the panel doing nothing, which § 14.4 used to take as the panel's own cost and now names as the vendor
+  platform's `D`-state clients.
+* **The `~154 ms` for a whole-page raster has no report line behind it**, and the section's header claim that "every
+  number below is the panel's own report, read on the handset" is wider than the artifact: 154 ms is 1000/6.5, the
+  frame period at the old rate, less nothing. The subtraction that makes it a raster figure is the separately measured
+  **5 ms** write, so ~149 ms of raster is an inference from two other numbers rather than a timing of the raster on
+  its own. `docs/21` § 21.2 prices a whole page on a later build at **36–44 ms**, four times smaller, and nothing in
+  this corpus reconciles the two: they are different serials, different instruments and different amounts of
+  memoisation. Read 154 ms as the serial-14 frame, not as what a page costs now.
 * **The GPU path is not proven, and is not a plan**: `/dev/kgsl-3d0` opens and `read()` blocks, there is no 2D engine
   on a2xx, and no demonstrated route from it to the panel buffer.

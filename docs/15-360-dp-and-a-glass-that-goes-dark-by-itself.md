@@ -124,7 +124,10 @@ Two readings of these numbers need care, and one of them is a trap in the report
 
 At rest the loop is no longer a load on the machine. Sampling the panel's own jiffies across a 25 s window:
 **163 → 168 jiffies over 25.0 s of wall clock**, against the 73 % of a core measured earlier the same morning for the
-same panel with its areas always live. (CONFIG_HZ is not readable here — there is no `/proc/config.gz` — so the figure
+same panel with its areas always live. (That 73 % is quoted here and nowhere else in this repository — no report line
+or sample survives for it — so treat the comparison as directional, one window measured against a figure written down
+from memory of an earlier one; the 163 → 168 row stands on its own.) (CONFIG_HZ is not readable here — there is no
+`/proc/config.gz` — so the figure
 is stated as "five ticks in twenty-five seconds", which is what was actually observed, and is under 1 % of a core at
 any plausible HZ.)
 
