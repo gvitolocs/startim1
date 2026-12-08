@@ -57,10 +57,12 @@ FAIL: the power key held past a tap opens the menu, and its tiles act
 
 Read it as a sequence rather than as a verdict, because the two lines that passed are the evidence:
 
-1. **The press.** The tile asked for the dark and the panel said so — the log line is
-   `screen off by the sheet's Screen tile`, the `BY_TILE` attribution at
-   `crates/lucina-app-glass/src/screen.rs:88`, and the case needles the prefix `screen off by the sheet` so the two
-   ways to go dark stay distinguishable (`…by the power key` is the other) — and both nodes still read 255. The words were true and the lamps were not. Cause:
+1. **The press.** The tile asked for the dark and the panel said so: the log line reads
+   `screen off by the sheet's Screen tile`, which is the `BY_TILE` attribution at
+   `crates/lucina-app-glass/src/screen.rs:88` handed to `panel: screen off by {by}` at `panel.rs:1286`. That phone's
+   `/data/lucina/logs/panel.log` still holds both sentences — `screen off by the sheet's Screen tile` and `screen off
+   by the power key` — which is why the case needles only the prefix `screen off by the sheet`: the two ways to go dark
+   stay distinguishable. And both nodes still read 255. The words were true and the lamps were not. Cause:
    the frame that carries a touch also runs the idle rule at its end, and the touch that blanked the glass was the
    same frame's `idle.input` asking for the light back. A control that logs its own success while doing nothing is the
    worst kind of bug to have on a phone you are holding, because the log tells you to look somewhere else.
