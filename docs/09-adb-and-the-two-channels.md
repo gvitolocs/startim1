@@ -43,11 +43,12 @@ in the committed `firmware/Image.raw` — and adding `adb` to `rndis` moves the 
 | rndis alone | `283b:2054` | RNDIS only |
 | rndis + adb | `283b:2055` | RNDIS control (class/subclass/proto `224/1/3`), CDC data (`10/0/0`), and `starTIM1 ADB Interface` (`255/66/1`) |
 
-The host, with the columns that matter:
+The host, with the columns that matter — and the serial substituted for `<serial>`, because it identifies one
+physical handset rather than describing this one:
 
 ```
 $ adb devices -l
-960b9188f488   device usb:5-2
+<serial>   device usb:5-2
 ```
 
 `adb shell` then reports **uid 2000**, hostname `lucinaos`, kernel `2.6.38.6+` — our system, not Android.

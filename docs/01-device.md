@@ -11,7 +11,9 @@
 | Boot | ATAG handoff, machtype **3351**, LK cmdline has no `console=` and no `mem=` |
 | NAND | large-block SLC, page 2048 / OOB 64 / erase 131072, hardware BCH, yaffs2 on system/data |
 | USB | vendor `283b:2050` (default composition, up before init) → `283b:2051` UMS+ADB, `283b:2053` kernel diag gadget (read-dead), `18d1:d00d` LK fastboot; this port's Phase-0 gadget `283b:7627` at High speed, one vendor-class interface, bulk in/out 512 (`docs/07-usb-bring-up.md`), and `283b:2054` while Diana's initramfs has the RNDIS function enabled — the host binds `rndis_host` and the netdev is named from a MAC that changes every boot; `283b:2055` is the same link with the **adb** function added on top, which is what makes the vendor `adbd` reachable (`docs/09-adb-and-the-two-channels.md`) |
-| Serial | `960b9188f488` |
+| Serial | `<serial>` — the unit's own identifier, read with `adb get-serialno` on your machine. It is not
+published here, for the same reason `AGENTS.md` keeps addresses out: it names one physical handset rather than
+this design |
 
 ## Partitions (`/proc/mtd`, all erasesize 0x20000)
 

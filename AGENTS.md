@@ -170,7 +170,9 @@ that is how the serial 17/18/19 table was produced.
 * **No addresses ever.** `<rndis-ip>` is the handset's own address on the USB RNDIS link — read it with
   `ifconfig usb0` over `adb shell`; `<wifi-ip>` is the address you gave it on your network; `<host-ip>` is one
   you put on the host side of that link yourself. If a document appears to need a literal address, it needs this
-  line instead.
+  line instead. **No serial either**: `adb devices` output is quoted as `<serial>` (`docs/01-device.md`,
+  `docs/09` § 9.2) — read yours with `adb get-serialno`. An identifier and an address are the same kind of leak:
+  both describe one physical unit a stranger happens to own.
 * The shell today is **two shells, both on the cable and one over the air**. `ssh root@<rndis-ip>` — Diana's
   `lucina-sshd` on the RNDIS link, uid 0 — is the root channel; its host key is
   `SHA256:hEJpSwY/7zhlqD0XZhHEu1tX+PoY/NbuHd30gSSoY1A` (ed25519, measured 2026-12-05, and the same bytes answer on
