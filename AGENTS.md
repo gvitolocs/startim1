@@ -126,11 +126,16 @@ route is the same staged bundle: the glass card took a touch at **device** px 16
 build, whose k was 0.667 — since serial 14 the page is 360 dp at 0.889 px/dp, so re-measure a coordinate before
 trusting the dp side of it (`docs/15-360-dp-and-a-glass-that-goes-dark-by-itself.md` § 15.2). **A repeated install is
 not harmless**: installing the serial that is already installed can leave
-`/data/lucina/apps/previous/lucina-app-glass` holding the *new* bytes, which is what happened at serial 19 —
-`rollback` then refuses on a hash mismatch (`the record says ed3b3367…`), correctly, and there is no rollback until the
-file is put right by hand. The compare-before-write rule is what makes this visible instead of silent; check the hash
-of the `previous/` copy against `update/state` before calling it a way back
-(`docs/18-the-average-was-the-bug.md` § 18.11, unfixed).
+`/data/lucina/apps/previous/lucina-app-glass` holding the *new* bytes, which is what happened at serial 19 — the copy
+beside the app is a slot, not a promise. Since serial 25 the tool stops trusting it: `rollback` hashes both
+candidates (`apps/previous/<name>` and `update/staged/<target>/<name>`) against the target serial's record and restores
+from whichever proves, `status` prints the source it would actually use instead of a sentence about the state file, and
+`rollback --check` answers *"can this handset go back, and from where"* while writing nothing. Ask that before
+promising a rollback, and ask the phone rather than the documentation
+(`docs/18-the-average-was-the-bug.md` § 18.11, `docs/25-what-a-rebuild-is-not-and-a-rollback-that-read-its-own-source.md`
+§§ 25.2–25.4). What is still true: **a payload that was never kept is gone** — serials 17 and 18 cannot be rebuilt
+byte-for-byte (386,047 bytes from the first at `0x20` away from the installed file, from a toolchain nobody recorded),
+so `update/staged/<serial>/` is the archive and a bundle must not claim a serial whose bytes it cannot prove.
 
 Inject a touch, and read it back from the receiving end (`docs/12` § 12.5 — an `Ok` write proves nothing). Built from
 `crates/lucina-app/src/bin/lucina-sendkeys.rs` for armv7, copied in the same way as any file (`ssh root@… 'cat >
@@ -230,7 +235,7 @@ two bundles in `incoming/`, and clearing that directory took them.
   56.4 % of it); and a frame costing **bytes moved** rather than pixels touched (a drag's write 13.66 → 5.56 → 3.75 ms
   while its pixel count stopped mattering); the clip test whose sentinel rows catch what no screenshot ever could; the
   serial 17/18/19 A/B where the tail moves and the mean does not; the discarded first run and the one-panel rule that
-  came from it; serials 18 and 19 with the previews unchanged; the `previous/` rollback bug left open; and what is
+  came from it; serials 18 and 19 with the previews unchanged; the `previous/` rollback bug, open here and closed in serial 25; and what is
   still slow — 54 of 411 drag frames and 136 of 253 turn frames still miss 33.3 ms).
 * The suite that runs on the handset: `docs/19-a-test-suite-that-runs-on-the-phone.md` (`lucina-apptest`: sixteen
   verbs, an interpreter shipped as a static armv7 binary, `push` verifying its own digests on the far side; a suite
@@ -301,6 +306,8 @@ two bundles in `incoming/`, and clearing that directory took them.
   NAND partition was written**.)
 * **The reader opens pages off the memory card, and the rule that makes that safe runs twice**:
   `docs/24-the-reading-library-on-the-memory-card.md`
+* **A rebuild is not an artifact, and a rollback now reads its own source**: `docs/25-what-a-rebuild-is-not-and-a-rollback-that-read-its-own-source.md`
+  (Two builds of the very commit serial 19 was cut from: **1,558,740 B** stripped, **3,164,184 B** unstripped against the installed **3,164,196 B** — 12 bytes short, and byte-compared it is **386,047 differing bytes with the first at `0x20`**, inside the ELF header. A profile name is not a toolchain, so **serials 17 and 18 are unrecoverable**; the suite would rather lose two cases than forge a release whose bytes are today's and whose number is yesterday's. The retraction that came with it: `make` *is* deterministic — the rebuilt serial-19 bundle equals the published digest exactly, signature included — so the file called "a re-signed stand-in" **is** the artifact, rebuilt rather than recovered. What the phone then said when asked instead of remembered: `previous/` held serial 24's own bytes while `state` named 23, `staged/23` held the right bytes the entire time, and `status` printed "bytes in apps/previous" as a verified fact it had never computed. Two defects, the second invisible because the first always refused first: `rollback` took its source from a directory and then overwrote that directory with its own backup, so the file it restored from was the file it had just clobbered. Now `source_of()` hashes both candidates, the `.new` sidecars are parked before the backup, `rollback --check` proves a target without writing, and `status` computes its sentence — **58 tests, 55 → 58**, three of them the first that ever ran `rollback` to success. Serial 25 (`3,841,542 B`, `f9d1f84f…`) carries the glass unchanged at `af0fd89a…` and was proven **25 → 24 → 25** on the handset, no NAND written. And the suite's first case is now a relation, not a value: `grep` of the state file for the pinned digest, tested by setting the pin to 64 zeros and watching it FAIL — a guard nobody has seen fail is decoration. **9 cases, 50 steps, 9 pass**.)
   (`fetch::get` is now `fetch::open(url, /* allow_file */ false)` — the boolean is the caller's word that a person chose
   the address; `file_path()` requires a leading `/`, `read_local()` shares the wire's 512 KiB `MAX_BYTES`
   (`crates/lucina-net/src/fetch.rs:18`) so the card is not a way around the cap, and an unknown extension is named and

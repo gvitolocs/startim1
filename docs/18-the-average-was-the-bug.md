@@ -203,7 +203,7 @@ here — so the older lines stand as those commits printed them, and the disagre
 The unit side, for what it is worth, reconciles exactly: 23 as counted at serials 14–15, plus the four tests serial 16
 counts, plus the five serial 17 is recorded as adding in `screen.rs`, is 32.
 
-## 18.11 One real bug found on the way, unfixed and named
+## 18.11 One real bug found on the way, named here and closed in serial 25
 
 Building that table meant installing three serials in a row. `push --install` reported two restarts and
 `/data/lucina/update/state` says `from 18`, which is right. What is not right is the rollback:
@@ -214,7 +214,8 @@ rollback of lucina-app-glass: … hashes to c78ce50c…, the record says ed3b336
 
 The file named there is `/data/lucina/apps/previous/lucina-app-glass`, and it holds serial **19**'s bytes. A repeated
 install saved the new binary as the copy of the old one, so the file a rollback would put back is the file already on
-the screen. The bug is **open**; it belongs to the installer's save-previous path.
+the screen. The bug belonged to the installer's save-previous path, and it stayed open for two days as the paragraph
+below; the closing paragraph of this section says how it was shut.
 
 What worked here is the compare-before-write rule of `docs/13` § 13.2: `rollback` hashed the bytes it was about to
 restore, found them disagreeing with the record, and refused. Had it trusted the filename, it would have "restored
@@ -222,6 +223,13 @@ serial 18" by installing serial 19, with no output to show for it. The consequen
 narrow but real — after an install of a serial that was already installed, check the hash of `apps/previous/<app>`
 against the record before calling a rollback a way back. The § 18.7 numbers do not depend on this: they came from the
 staged bundles in `update/staged/`, not from the rollback path.
+
+**Closed in serial 25** (2026-12-08, `docs/25-what-a-rebuild-is-not-and-a-rollback-that-read-its-own-source.md`
+§§ 25.2–25.4), and the mechanism was two defects, not one: the source was chosen by directory instead of by hash, and
+the pass that copies a file back wrote its own backup first, so a rollback reading `apps/previous` would have restored
+the bytes it had just overwritten there. `rollback` now hashes both candidates and writes the sidecars before the
+backup; `status` computes the claim it used to assert. Measured on the handset both ways: 25 → 24 → 25, `--check`
+before each move, nothing written to flash.
 
 ## 18.12 Not claimed, and what is still slow
 
@@ -242,6 +250,12 @@ staged bundles in `update/staged/`, not from the rollback path.
 * **There is still no vsync** (`docs/14` § 14.1, `docs/15` § 15.5, and `FBIOPAN_DISPLAY` = `EINVAL`), so "smooth" in
   this doc means *frames that finish before the next one is asked for*, against the loop's own 33 ms tick — not
   frames presented at a refresh the panel would report.
-* **The installer bug of § 18.11 is unfixed**, so `lucina-appupdate rollback` is not trustworthy after a repeated
-  install, and `docs/13`'s "the rollback is the previous bytes kept beside each app" is only guaranteed for installs
-  of a serial that was not already the installed one.
+* **The installer bug of § 18.11 is fixed, in serial 25** (`docs/25-what-a-rebuild-is-not-and-a-rollback-that-read-its-own-source.md`
+  § 25.3), and § 18.11 understated it: the rollback had a second defect behind the first, invisible because the first
+  always refused before reaching it. `rollback` now chooses its source by hashing both `apps/previous` and the staged
+  copy of the target serial, parks the restored bytes in their `.new` sidecar before taking the backup, and
+  `rollback --check` proves a target without writing. So the sentence above is no longer a warning about a repeated
+  install, and `docs/13`'s "the rollback is the previous bytes kept beside each app" is now verified by the tool that
+  states it rather than by the design that intended it — with one caveat worth keeping: the *payloads* of serials 17
+  and 18 are gone and cannot be rebuilt byte-for-byte, so a restorable release is only as durable as the copy under
+  `update/staged/`.
