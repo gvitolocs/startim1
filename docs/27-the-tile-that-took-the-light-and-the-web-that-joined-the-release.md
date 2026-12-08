@@ -22,10 +22,12 @@ hit-tests it and the suite case that touches it:
 | the notification cards | `crates/lucina-app-glass/src/notify.rs` reading the spool, `SheetHit::Note(i)` → `SheetAct::Dismiss(i)` (`stage.rs:350`) | `a card in the spool reaches the band, and the glass can take it away`, 23 steps |
 | the app drawer | `crates/lucina-app-glass/src/apps.rs` — `scan` over `/data/lucina/apps/*.app`, `exec_for` resolving a manifest, `hit` the tile (`apps.rs:479`) | `the dock swipes up into the drawer and a tile starts its program`, 16 steps |
 | the device face | `crates/lucina-app-glass/src/settings.rs` — `read`, `rows`, `page_count`, `draw` (`settings.rs:564-583`) | `sheet: device page 1 of 2` then `… 2 of 2`, logged as the tabs turn (the tab row is one case, `a pull-down opens the cards and the tabs turn the faces`) |
-| the power key and its menu | `stage.rs:145` (the armed state), `stage.rs:1051` — *"The power menu: three tiles and nothing else"* | `the power key held past a tap opens the menu, and its tiles act`, 25 steps |
+| the power key and its menu | `stage.rs:145` (the armed state), `stage.rs:1096` — *"The power menu: four tiles and nothing else"*, which read **three** when this row was written; `docs/28` added the fourth and `cargo fmt` moved the line | `the power key held past a tap opens the menu, and its tiles act`, 25 steps |
 
-The power menu is three tiles: **Screen** (take the light), **Reboot** (arm, then a second press inside the window),
-**Cancel**. There is no fourth. A note written earlier in this session — while planning against a mental model of
+The power menu was three tiles: **Screen** (take the light), **Reboot** (arm, then a second press inside the window),
+**Cancel**. There was no fourth — until `docs/28` put an Airplane tile between Screen and Reboot, which is worth saying
+plainly because the count in the paragraph below was invented against a mental model of Android and the menu has since
+become four by being built. A number agreeing by accident is not a claim becoming true. A note written earlier in this session — while planning against a mental model of
 Android rather than against this file — said "four tiles, two act"; `grep` finds that sentence in neither repository,
 because it was never saved. It is recorded here as an invented claim, next to the invented result in § 27.6, so that a
 reader knows what this lane's failure mode is and can watch for it.
@@ -35,7 +37,8 @@ handset holds `lcd-backlight` and `keyboard-backlight` and nothing else, so a to
 node behind it. **Airplane mode** is not a hardware gap but an unbuilt one: the radio is there (`wlan0`, and the tailnet
 over it), while `SheetAct` has no variant that takes it down and nothing in `crates/lucina-app-glass` mentions a
 radiowrap — `grep` for `airplane|flight|torch` returns two unrelated hits, an update card's comment and a mid-flight
-phrase. Neither is dressed up as a tile that does nothing.
+phrase. Neither is dressed up as a tile that does nothing. *Airplane mode went in the next hour, with the self-restoring
+deadline the Owner asked for: `docs/28`.*
 
 ## 27.2 The two lamp defects, found by a `FAIL` and not by a screenshot
 
@@ -249,7 +252,9 @@ A claim in this lane is only as good as the artifact behind it, so the correctio
 - **"busybox `printf` cannot produce a `"`"** — false, tested above. The obstacle is the suite grammar.
 - **"a 6 MiB bundle-member cap" quoted as a `lucina-bundle` rule** — misattributed. `crates/lucina-bundle` caps members
   by *count* (`MAX_MEMBERS = 24`); the byte ceiling is the updater's, `record.rs:44`. Both are cited where they belong.
-- **"four tiles, two act" for the power menu** — never existed in either repository and contradicts `stage.rs:1051`.
+- **"four tiles, two act" for the power menu** — never existed in either repository when it was typed, and contradicted
+  the line it claimed to cite (`stage.rs:1051` then, `:1096` now). The menu is four tiles today because `docs/28` built
+  one; the claim is still recorded as invented, because it was not read off anything.
 
 And the tallies, each read off an artifact rather than off the last edit of the file that states them:
 
@@ -260,9 +265,11 @@ And the tallies, each read off an artifact rather than off the last edit of the 
 | `startim1-glass.suite` | serial 37 | 23 cases, 231 steps, 378 s — **23 pass**, `rc` = `0` (`glass37.report`, 21:22Z) |
 | `startim1-net.suite` | serial 37 | 6 cases, 52 steps — **6 pass**, `rc` = `0` (`net37.report`, 21:13Z) |
 | `startim1-appupdate.suite` | serial 37 | 9 cases, 124 steps, 9 s — **9 pass**, `rc` = `0` (`startim1-appupdate.report`, 21:15Z) |
+| `startim1-net.suite` | serial 39 | 6 cases, 52 steps — **5 pass, 1 FAIL** |\n| `startim1-appupdate.suite` | serial 40 | 9 cases, 141 steps, 8 s — **9 pass**, `rc` = `0` (report 14,837 B, `7da97ea1…`) |
+| `startim1-net.suite` | serial 40 | 6 cases, 52 steps, 1 s — **6 pass**, `rc` = `0` (report 5,326 B, `a1e3d245…`) |
 | host `cargo test -p lucina-app -p lucina-app-glass -p lucina-app-net` | the tree at install | green, including the six `notify::tests::*` and the round trip |
 
-The step count grows by two between the 36 run and the 37 run, and the reports themselves say where: the case "the
+**The net row at 39 is the one this table should have taught already.** Same `net.bin`, same bytes claimed by `staged/37`, and the TLS case answered `Network unreachable (os error 101)` — because the airplane tile of `docs/28` had taken `wlan0` down repeatedly and the static default route went out with the last `down` and never came back. A suite named after one feature, red because of a control in another; `docs/28` § 28.3 has the cause, the fix and the re-run, and the row above is what the inventory of § 27.4 is for. The step count grows by two between the 36 run and the 37 run, and the reports themselves say where: the case "the
 installed binary is the one the bundle was signed from" is 9 steps in `glass36.report` and 11 in `glass37.report`
 (`1d5fcbb3…` and `e4cdbfc8…`, both read back off the handset and hashed on both ends). The bytes on the screen did not
 move — 37 carried `net.bin` and nothing else — so the case stopped reading `/data/lucina/update/state`, which as a

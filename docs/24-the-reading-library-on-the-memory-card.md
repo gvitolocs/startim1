@@ -141,6 +141,10 @@ after the next one.
 
 ## 24.7 What is proven, and by which number
 
+These are the measurements of the day the card went on — 2026-12-07, the reader at 1,796,092 B — and they age with the
+next release: `docs/19` § 19.5 is where the suite's current tally lives, and `startim1-net.suite`'s header carries
+each run it made.
+
 | what | measured |
 |---|---|
 | the installed program | **1,796,092 B**, mode **755**, `sha256 e8b2f1fead769a3767d84504eb2ab759cd0d4ee0987e20afa54e315073430071` |

@@ -1,4 +1,4 @@
-# 19 — A test suite that runs *on* the phone: `lucina-apptest`, sixteen verbs, and the numbers it refused to invent (2026-12-06, 13:30 →)
+# 19 — A test suite that runs *on* the phone: `lucina-apptest`, sixteen verbs, and the numbers it refused to invent (2026-12-06, 13:30 → 2026-12-08, 23:20)
 
 The owner's sentence, quoted as sent: **"also create and document a test suite for also furture app testing"**.
 Everything before this document verified a release by hand: an `ssh` with a `sha256sum`, a log in `/tmp`, a benchmark
@@ -6,7 +6,7 @@ script that lived in `/tmp` and had to be retyped every time. That is not a test
 lost a whole benchmark run to one character of shell quoting, and how a discarded table of numbers came to be
 published as a correction.
 
-So this is the durable version: a suite **language**, an interpreter that runs on the handset, four suites in the
+So this is the durable version: a suite **language**, an interpreter that runs on the handset, six suite files in the
 tree, and a report that carries its measurements instead of a verdict.
 
 ## 19.1 Why a file and not `#[test]`
@@ -79,17 +79,23 @@ because a suite that ran from a half-copied file reports failures caused by the 
 One line per step, one per case, then a tally:
 
 ```
-case the settings the user chose are still chosen: 2 steps, 120 s --
+case the settings the user chose are still chosen: 2 steps, timeout 120 s --
   ok   file /data/lucina/settings/brightness exists  /data/lucina/settings/brightness is a file, 3 B
-  ok   file /data/lucina/settings/screen-off exists  /data/lucina/settings/screen-off is a file, 2 B
+  ok   file /data/lucina/settings/screen-off exists  /data/lucina/settings/screen-off is a file, 1 B
 
-case the panel is started by the system, not by an SSH session: 4 steps, 120 s  [known-fail: ...] --
-  ok   run /bin/cat /init  exit 0 — #!/bin/sh
-  FAIL out lucina-app-glass  the output does not hold `lucina-app-glass`; it was: #!/bin/sh
-  known: the panel is started by the system, not by an SSH session fails as parked -- the bug is still there
+case known-fail parks a bug instead of deleting the check: 1 steps, timeout 120 s  [known-fail: a step that always fails, to show the shape] --
+  FAIL fail TEMPLATE: this line is supposed to fail, and a parked case counts as neither pass nor regression  TEMPLATE: this line is supposed to fail, ...
+  known: known-fail parks a bug instead of deleting the check fails as parked -- the bug is still there
 
-startim1-boot: 8 cases, 26 steps in 0 s -- 7 pass, 1 known-fail
+TEMPLATE: 10 cases, 37 steps in 7 s -- 7 pass, 1 FAIL, 1 known-fail, 1 skip
 ```
+
+Two corrections to this section's own sample, both of them this tool eating its own cooking. The case header used to print
+`31 steps, 300 s` — the second number was `case.timeout_secs`, a **limit**, in the position and format the eye reads as a
+duration, and it survived until a run whose cases had deliberately different limits put the two numbers a screen apart;
+`run.rs:100` prints the word `timeout` now (`docs/28` § 28.7). And the parked case that used to be quoted here, from the
+boot suite, was not parked on a bug at all: it was a capture limit in this runner, told in § 19.8. The `known-fail`
+example is now the template's own deliberate one, and the boot suite's tally reads *8 pass, nothing parked*.
 
 Four rules in that output, each one there because its absence caused a wrong conclusion earlier:
 
@@ -172,31 +178,42 @@ appears the moment someone writes the never-dim setting says the opposite of it.
 below rather than quietly patched, because that crate is another lane's and this suite has no business editing the
 app it measures.
 
-## 19.5 The four suites, and what the handset answered
+## 19.5 The six suite files, and what the handset answered
 
-Run on the handset against the release installed on it. The column below is **2026-12-08, serial 30 installed**, and
-every figure in it is a summary line a suite printed on the phone rather than a number copied from the last edit; the
-first run of these files, 2026-12-06 with serial 19 installed, was 8 cases / 26 steps, 11 / 52 in 392 s, 9 / 50 and
-10 / 37 in 185 s, and the growth is the cases this project added since (§ 20.4, `docs/22`, `docs/25`).
+Run on the handset against the release installed on it. The column below is **2026-12-08, serial 40 installed**, and
+every figure in it is a summary line the phone wrote into its own report file (`/data/lucina/apptest/<suite>.report`,
+with the exit code in the `.rc` beside it) rather than a number copied from the last edit; the first run of these files,
+2026-12-06 with serial 19 installed, was 8 cases / 26 steps, 11 / 52 in 392 s, 9 / 50 and 10 / 37 in 185 s, and the
+growth is the cases this project added since (§ 20.4, `docs/22`, `docs/25`, `docs/27`, `docs/28`).
 
 | suite | result | what it guards |
 |---|---|---|
-| `startim1-boot.suite` | **8 cases, 30 steps — 7 pass, 1 known-fail** | what a reboot breaks: `/data` mounted with room, six apps still executable, `/dev/fb0`, `/dev/input/event1` and both backlight nodes back from the kernel, fonts present, the two settings still chosen, the clock knowing the year, the log on `/data` and not in `/tmp` |
-| `startim1-glass.suite` | **19 cases, 139 steps in 292 s — 19 pass** | the launcher and the motion: exactly one panel, the installed bytes against the manifest, three screens' certified pixels, a touch/swipe/page key reaching the glass on the node whose `B:` mask actually claims each code, `brightness 40/100` becoming lamp `102/255` and the percent surviving the node value it becomes, the log the panel is writing being the file the suite reads, the bake landing on an idle tick, four turn windows against a deadline, the geometry, the free space |
-| `startim1-appupdate.suite` | **9 cases, 70 steps in 5 s — 9 pass, no known-fail** | the update path, answered by the phone that runs it: the first case is a **relation** (`grep` of the state file against the pinned digest) so a file cannot stay green while describing history instead of a device — it fired on its own on 2026-12-08 and reported **3 pass, 6 FAIL** the moment the handset moved to a serial the pins did not name — then installed identity, state file against the bytes on the flash, nothing half-installed, the artifact in `incoming/` verifying, the staged copies against their records, two refusals that leave both binaries untouched, and `rollback --check` proving **serial 29 from `apps/previous`, two files** (`docs/25` §§ 25.3–25.5, `docs/26` § 26.4) |
-| `TEMPLATE.suite` | **10 cases, 37 steps in 7 s — 8 pass, 1 known-fail, 1 skip** | the file an author copies: one case per verb group, a `skip` that stops a case and says why, a parked case, and the `panel` case that § 19.4 used to park — un-parked, because a report block became a window on a clock and there is a number to assert now |
+| `startim1-boot.suite` | **8 cases, 33 steps in 0 s — 8 pass, nothing parked** | what a reboot leaves standing: `/data` mounted with room, six apps still executable, `/dev/fb0`, `/dev/input/event1` and both backlight nodes back from the kernel, fonts present, the two settings still chosen, the clock knowing the year, the log on `/data` and not in `/tmp` — and the `/init` supervision that used to be this file's known-fail (below) |
+| `startim1-glass.suite` | **23 cases, 232 steps in 378 s — 23 pass** | the launcher and the motion: exactly one panel, the installed bytes against the record that signed them, three screens' certified pixels, the sheet's four cards and the tiles whose coordinates moved when the airplane row went in, a touch/swipe/page key reaching the glass on the node whose `B:` mask actually claims each code, `brightness 40/100` becoming lamp `102/255` and the percent surviving the node value it becomes, both lamps dark with the glass, the log the panel is writing being the file the suite reads, the bake landing on an idle tick, four turn windows against a deadline, the geometry, the free space |
+| `startim1-net.suite` | **6 cases, 52 steps in 1 s — 6 pass** | the reader as shipped: its bytes claimed by `staged/37/update-record`, a fixture page painted through `--render` with no wire and no window (460,815 B, exact), a dead address that answers in a sentence and exits 1 instead of hanging, the memory card read over `file://` with no radio and no server, and one TLS fetch over the air the handset is sitting on |
+| `startim1-radio.suite` | **2 cases, 59 steps in 167 s — 2 pass** | the airplane window: the cut the kernel agrees to, the second press that ends it, **130 s in which nothing touches the glass** and the deadline gives it back anyway, the mark on tmpfs appearing with the link down and vanishing after it, `default via` missing from the routing table while the radio is cut and present after every one of the three give-back paths, and one packet reaching `1.1.1.1` and coming back (`docs/28` § 28.3, § 28.6) |
+| `startim1-appupdate.suite` | **9 cases, 141 steps in 8 s — 9 pass, no known-fail** | the update path, answered by the phone that runs it: the first case is a **relation** (`grep` of the state file against the pinned digest) so a file cannot stay green while describing history instead of a device — it fired on its own on 2026-12-08 and reported **3 pass, 6 FAIL** the moment the handset moved to a serial the pins did not name — then installed identity, state file against the bytes on the flash, nothing half-installed, the artifact in `incoming/` verifying, the staged copies against their records, two refusals that leave both binaries untouched, and `rollback --check` proving **serial 39 from `apps/previous`, one file** (`docs/25` §§ 25.3–25.5, `docs/26` § 26.4, `docs/28` § 28.5) |
+| `TEMPLATE.suite` | **10 cases, 37 steps in 7 s — 7 pass, 1 FAIL, 1 known-fail, 1 skip** | the file an author copies: one case per verb group, a `skip` that stops a case and says why, a parked case, and the `panel` case that § 19.4 used to park — un-parked, because a report block became a window on a clock and there is a number to assert now. The **FAIL is the file working as written**: its byte pin still names serial 30's glass, so `file … size 3238684` reads `3409408 B, expected 3238684` against 40. A template whose numbers are frozen is a demonstration of the drift guard, and re-keying it is the release's job, not the copy's |
 
-The one that is *supposed* to fail is the boot suite's `the panel is started by the system, not by an SSH session`,
-which is the honest version of a known gap — `docs/14` § 14.6 and `docs/11` § 11.7 are where that gap is documented
-(§ 18.11 is the rollback bug, which is what an earlier version of this line pointed at): the panel is kept alive by a
-shell loop started over SSH,
-because putting it in `/init` means writing the boot partition, and that needs the owner's explicit word for that
-exact write. The case parks the gap instead of hiding it, and will print `FIXED` the day `/init` names the panel.
+The row that used to read *7 pass, 1 known-fail* was a published claim about the device, and it was wrong — not about
+the hardware, about the instrument. The parked case was `run /bin/cat /init` followed by `out lucina-app-glass`, on the
+grounds that `/init` does not name the panel and that supervision is therefore a shell loop started over SSH. But
+`exec.rs:288` keeps the first **2,000 characters** of a command's output, and this handset's `/init` is 54,855 bytes with
+the exec at line 855: the step could not have passed whatever `/init` said. `docs/11` § 11.5 printed the boot line —
+`screen: lucina-app-glass --panel on /dev/fb0, three supervised tries, log in /data` — on 2026-12-05, the day the boot
+partition was written on the owner's word; the panel has been `/init`'s child ever since. What is still not proven is
+the part `docs/11` § 11.7 and `docs/14` § 14.6 name: a supervised **re-launch**, which needs a reboot, which needs
+another `boot` write, which needs the owner naming that partition.
+
+The case now asserts with `grep -c`, whose answer is one character wide, and reads 8 pass. Two lessons, both worth
+keeping: **a `known-fail` is a claim about the device and has to be re-measured, not inherited** — a parked case that
+can never pass is indistinguishable from a parked case that is quietly fixed; and an `out` assertion is bounded by the
+capture, so a large file has to be asked a question rather than read into the suite.
 
 ## 19.6 How to run it
 
 ```sh
-cargo test -p lucina-apptest            # 43 host tests, no handset needed
+cargo test -p lucina-apptest            # 49 host tests (4 + 28 + 17), no handset needed
 
 CARGO_TARGET_DIR=<target> cargo build --release -p lucina-apptest \
   --target armv7-unknown-linux-musleabihf
@@ -229,3 +246,46 @@ that pid and no other.
   boundary is in § 19.2.
 * **`lucina-apptest` never installs anything.** It does not write `/data/lucina/apps` — that is `docs/13`'s updater's
   job — and its own scratch is `/data/lucina/apptest`.
+
+## 19.8 What the later releases added here, and what they found in the tool
+
+Three things happened to these files after § 19.5 was first written, and all three belong in this document because each
+is a lesson about *instrumenting* a handset rather than about the feature under test.
+
+**Two more suites, and one that failed for somebody else's reason.** `startim1-net.suite` (the reader, `docs/27`) and
+`startim1-radio.suite` (the airplane tile, `docs/28`) joined the directory. Re-running the whole inventory against the
+new glass — which is what § 19.5's table exists to make possible — produced the least guessable result in this project:
+**the reader's TLS case answered `Network unreachable (os error 101)` on bytes that had passed that same case hours
+earlier.** Nothing in the reader had moved. What had moved was the routing table: `ip link set wlan0 down` flushes every
+route whose output device is `wlan0`, `up` re-creates only the connected-subnet one from the address the interface still
+holds, and this handset's default route is static — added once by `scripts/startim1-wifi.sh`, with no DHCP client
+anywhere in the stack to notice it is gone. The tile had cut the radio fourteen times that evening. So a suite named
+after one feature was red because of a control in another one, and it stayed explicable only because the inventory was
+run rather than trusted; `docs/28` § 28.3 is the finding and the fix. The general form: **a suite carries assumptions
+about shared kernel state, and an unstated assumption gets blamed on whichever feature the file is named after.**
+
+**A `known-fail` that was really a capture limit.** The boot row used to read *7 pass, 1 known-fail*, parked since
+serial 19 on the grounds that `/init` does not name the panel and that supervision is a shell loop started over SSH — a
+sentence `docs/19` published for four releases while `docs/11` § 11.5 printed the boot line
+`screen: lucina-app-glass --panel on /dev/fb0, three supervised tries, log in /data`. The step was `run /bin/cat /init`
+then `out lucina-app-glass`, and `exec.rs:288` keeps the first **2,000 characters** of a `run` step's output. This
+handset's `/init` is 54,855 bytes with the exec at line 855, so the assertion could not have passed whatever `/init`
+said: the cause was a cap in the instrument, the evidence was read as a fact about the device. Re-asserted with
+`grep -c` — a bounded question whose whole answer is one character — the case passes, and the boot suite reads **8 cases,
+33 steps in 0 s — 8 pass, nothing parked**. Two rules come out of it. A `known-fail` is a claim about the phone and has
+to be re-measured, not inherited, because *a parked case that can never pass is indistinguishable from a parked case
+that was quietly fixed*. And an assertion about a large file must be a question, not a read.
+
+**A quoting trap on the `run` side.** The first rewrite of that very case dropped its quotes:
+
+```
+run /bin/busybox grep -c three supervised tries /init  exit 2 — /init:6
+```
+
+`grep` received the pattern `three` and three file arguments, printed the count for the one real file, errored on the two
+invented ones and exited 2 — and the report renders a `run` step with its quotes removed, so the red line and the green
+one look like the same command when you read the transcript back. The tokenizer lesson of `docs/28` § 28.6, from the
+other direction: a
+step is a list of arguments, not a shell line. `tokenize` (`suite.rs:636`) will not emit an apostrophe into a needle —
+which is why the panel's wording in `docs/28` § 28.6 was rewritten to be testable — and it will not keep a space inside
+an unquoted `run` argument.
