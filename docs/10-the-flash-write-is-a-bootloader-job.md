@@ -173,8 +173,10 @@ never report. Checked on this boot: cable SSH `id -u` = 0, wireless SSH `id -u` 
 Identity from `/etc/lucina-boot-id`: `init=d6d6c811311b31ac`, `adbd=15d99b757dbcf66f`,
 `busybox=b0fd299daa5786c2`, `fbtext=3cec47979f1b8f96`, `git=79d248961`.
 
-A card is now in the slot (`mmcblk0p1`, ~31 GB) where `docs/04` measured both USB LUNs at 0 bytes, and `/init`
-mounts it and mirrors the boot log to it.
+A card is now in the slot (`mmcblk0p1`, 61,794,304 KiB — just under 59 GiB, read from `/proc/partitions` on
+2026-12-08; the "~31 GB" this line carried was the figure taken the day the card first appeared, and it is not what
+the slot holds now — no reason for the difference was measured) where `docs/04` measured both USB LUNs at 0 bytes,
+and `/init` mounts it and mirrors the boot log to it.
 
 ## 10.8 What this changes for the project
 
