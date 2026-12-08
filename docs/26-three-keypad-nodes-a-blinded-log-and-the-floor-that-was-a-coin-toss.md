@@ -349,6 +349,11 @@ with no sample behind it, as the pre-standby baseline — so `docs/15` § 15.4 n
 `lucina-app-glass 3238684 6949d5c29b4ff227…` and `lucina-appupdate 635388 e313f4058a53d722…`, key `1917f5ee6197c1fd`,
 installed `2026-12-08T17:21:57Z` with the restarted panel inheriting `panel.log`.
 
+Re-read from the phone after this page was written, because a release record is the easiest thing in this repository
+to age: `installed serial 30 version 2026.12.08-30`, both members **matches**, `previous serial 29 (bytes claimed by
+apps/previous)`, `rollback: serial 29 restorable from apps/previous`, `pending: none`, the running panel's `fd/1`
+pointing at `panel.log`, and `/proc/loadavg` at **8.10** with a panel that had drawn nothing — § 26.9 in one line.
+
 Serial 30's other change belongs here because it is the same shape as § 26.4 — an assertion about a code path the
 binary never takes. The volume case had asserted, since it was written, that the panel reports the missing audio mixer
 node. The failure it was catching had **never happened**: the panel opens that node with create semantics, so on a
@@ -358,7 +363,9 @@ succeeded, and the panel logged a volume level it had delivered to nobody. Confi
 comment's claim that the write fails with `ENOENT`, and the suite's claim that the panel says what it could not do. The
 panel opens the node instead of making it now, with a host test pinning both branches; the fabricated file was removed
 before serial 30 went on, so the fixed panel met the state the fix is for. The case passes with `/dev/lucina-audio-ctl`
-**still absent** and the string in the log 25 times.
+**still absent** and the string present — 25 times in that run, and 75 when this page was re-checked against the same
+release later the same evening. The assertion is presence-with-the-node-absent; the count grows on its own, because
+`panel.log` is append-only, so quoting it is a timestamp and not a threshold.
 
 Four tallies, all measured on the phone rather than copied from the last edit:
 
