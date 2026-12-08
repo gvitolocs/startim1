@@ -213,10 +213,10 @@ link a page offers may not name a file on this handset, while an address a perso
 lives in `tap()` on a live screen and neither headless door reaches it; the pin is the host test
 `a_page_off_the_wire_cannot_read_the_handset` (`crates/lucina-app-net/src/main.rs:786`), which passes.
 
-**Chat** was already installed and is running, and the newest build replaces it: the sources were edited at 19:58 and
-20:04 and the installed binary was cut at 19:40:36, so the phone had been running yesterday's messenger by about forty
-minutes of edit time. The new bytes are `6adba1bf…`, and the drawer case still starts it: `chat.bin up as pid`,
-`the panel draws nothing while it runs`, then HOME and `dead /data/lucina/apps/chat.bin`.
+**Chat** was already installed and is running, and the newest build replaces it: the newest source edit in this tree is
+20:04:11 (`attach.rs`, `voice.rs`; `main.rs` 19:58:05) and the bytes being replaced went onto the phone at 19:40:36, so
+23 minutes 35 s of edits had never reached the handset. The new bytes are `6adba1bf…`, and the drawer case still starts
+it: `chat.bin up as pid`, `the panel draws nothing while it runs`, then HOME and `dead /data/lucina/apps/chat.bin`.
 
 **The name.** `lucina-app-chat`'s device list labels each entry with the name that device asked to be added under, and
 a handset cannot carry a compiled-in constant: the same binary runs on every startim1, and the Owner asked to be able
