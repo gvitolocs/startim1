@@ -158,8 +158,13 @@ script taking the binary and the log directory as arguments so an A/B cannot sha
 `ls -l /proc/[0-9]*/exe | grep -c app-glass`, because **this image has no `pgrep`**). And **`worst` is not smoothness**:
 the ~400 ms frame in every pass is the first paint building the blurred backdrop (`first frame 563–578 ms after
 open`), and the swipe outliers of 515–1382 ms are a turn to a screen whose plates were never built (§ 18.12). To
-compare serials without a rebuild, the earlier bundles are still in `/data/lucina/update/staged/` on the handset —
-that is how the serial 17/18/19 table was produced.
+compare serials without a rebuild, the earlier bundles used to sit in `/data/lucina/update/staged/` on the handset —
+that is how the serial 17/18/19 table was produced. **Since 2026-12-08 that route holds serials 19, 23 and 24 only**:
+`/data` was pruned from 38,260 to 119,916 KiB free, and serial 17's payload exists nowhere any more, so a table for
+17 or 18 means rebuilding those trees and hoping the digest comes out the same. Run
+`/data/lucina/apps/lucina-appupdate status` — it prints `staged serials:` — before proposing an A/B against a staged
+release, and note that a suite asserting on files under `/data` keeps those files: `startim1-appupdate.suite` names
+two bundles in `incoming/`, and clearing that directory took them.
 
 ## Where the truth is
 
