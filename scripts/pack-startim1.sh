@@ -2,8 +2,11 @@
 # Packs the ARMv7 Phase 0 kernel for the starTIM1 handset (Cellon, Qualcomm MSM7627A) as an Android boot image.
 # Host only: it writes out/startim1/ and nothing else, and never talks to a device. Writing the result to the
 # `recovery` MTD partition is a separate step that needs the owner's go-ahead for that session (decision D-007,
-# task T-DEV-01), and is not something this script can prove: with no read path and no on-device root, the NAND
-# ECC layout and the APPSBL signature checks are unknown (docs/research/startim1-bring-up.md).
+# task T-DEV-01), and is not something this script can prove: ECC-corrected reads from Linux work well enough to
+# dump the flash (docs/04), but this vendor `msm_nand` programs the boot region with ECC its own read path rejects
+# (docs/10 § 10.2) and carries no `MEMREADOOB`, so the parity bytes that would say why are out of reach (docs/10
+# § 10.4). A Linux-side write therefore cannot be verified, which is why the write goes through LK fastboot.
+# What a boot-region signature check would even enforce is unknown: APPSBL has never been readable (docs/02, docs/04).
 #
 # Layout, from what the device reports about itself — not surya's, whose mainline-U-Boot convention differs:
 #   header v0, page size 2048 (Little Kernel's mkbootimg, where surya's ABL uses 4096-byte pages);
