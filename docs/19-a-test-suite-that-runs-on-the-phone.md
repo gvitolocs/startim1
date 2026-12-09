@@ -197,6 +197,20 @@ growth is the cases this project added since (§ 20.4, `docs/22`, `docs/25`, `do
 | `startim1-tailnet.suite` | **5 cases, 53 steps in 20 s — 5 pass** | the thing this phone is sshed through: the status file at mode 600 with the three fields that mean the feature (`"state":"running"`, `"hostname":"startim1"`, `22=127.0.0.1:22`), the node key on `/data` private with both tmpfs spellings proven absent, the tunnel's own bytes pinned, exactly one `sshd` listener in state `0A` before the port-22 bridge can mean anything, the name file proven written *and* proven unread, the tunnel proven to have no netdev so the phone's own programs route around it, and one instance still alive after a 12-second airplane window |
 | `TEMPLATE.suite` | **10 cases, 37 steps in 7 s — 7 pass, 1 FAIL, 1 known-fail, 1 skip** | the file an author copies: one case per verb group, a `skip` that stops a case and says why, a parked case, and the `panel` case that § 19.4 used to park — un-parked, because a report block became a window on a clock and there is a number to assert now. The **FAIL is the file working as written**: its byte pin still names serial 30's glass, so `file … size 3238684` reads `3409408 B, expected 3238684` against 40. A template whose numbers are frozen is a demonstration of the drift guard, and re-keying it is the release's job, not the copy's |
 
+**2026-12-09, and only the radio row moved.** `startim1-radio.suite` grew a third case (`docs/30`), then went *red* on
+a release that changed no pixels, which is the lesson this table exists to make possible: the same 82 steps answered
+**1 pass, 2 FAIL** against serial 42 at 08:16Z after answering **3 pass** against serial 41 at 07:55Z, because
+`radio::apply` reads `operstate` once at the instant after `ip link set wlan0 up` returns and that instant said
+`dormant` three times out of four where thirteen minutes earlier it had said `up` four times out of four. The route was
+restored in every one of those give-backs, and the phone was reachable throughout. The gate was quoting a moment, so the
+gate moved: 85 steps now, with the needle on the clause that survives (`default via` **and** `is back`), six seconds for
+the link to settle, and one duplicate clause deleted because `Step::Log` scans from the *case* start and would have
+passed the deadline half on the tile half's sentence. Against serial 42: **3 cases, 85 steps in 201 s — 3 pass**, `rc`
+= `0`, report 7,675 B `b47ca156…`. The row above is the serial-40 run and these are the current ones. Every *other* row
+is still the 2026-12-08 serial-40 record too: `startim1-glass` and `startim1-appupdate` pin installed bytes and a
+`staged/40` record, and those pins are re-keyed by running them, not by editing them. `docs/30` § 30.7 has the three
+runs and the two needles.
+
 The row that used to read *7 pass, 1 known-fail* was a published claim about the device, and it was wrong — not about
 the hardware, about the instrument. The parked case was `run /bin/cat /init` followed by `out lucina-app-glass`, on the
 grounds that `/init` does not name the panel and that supervision is therefore a shell loop started over SSH. But

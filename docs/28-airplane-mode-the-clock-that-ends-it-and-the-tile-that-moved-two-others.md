@@ -326,8 +326,17 @@ this lane's own tooling rather than in a claim about the hardware, and caught by
 
 ## 28.8 Still not here
 
-- **A status-bar glyph.** The countdown lives on the tile; a dark glass with the radio cut shows nothing. That has to
-  fit the idle and blanking rules of `docs/15` and `docs/16`, so it is a `screen.rs` change and not a panel one.
+- **A status-bar glyph — the row was wrong, and it is built now.** Where the bullet used to say this had to be
+  "a `screen.rs` change and not a panel one", that guess was the defect this project keeps being told about: the cause
+  was a real constraint (the mark must obey the idle and blanking rules of `docs/15` and `docs/16`), and the evidence I
+  cited for the *location* was nothing at all — I had not looked for a box that could carry it. The change turned out to
+  be exactly the panel's own: a band box tracked in `regions.rs`, painted in `stage.rs`, fed from the same
+  `radio::left()` reading that arms the tile, with no `screen.rs` edit and no new asset (`docs/30`). The half of the old
+  sentence that was about the *glass* was right and is still true: a dark screen shows nothing, because `panel.rs:930`
+  returns from the compose loop while the idle rule holds the panel down. So the honest claim about the mark is *shown
+  on wake*, and nothing in the suite contradicts it: the cases here write `screen-off 0` at their top precisely so the
+  glass stays lit while taps are being injected, and `panel.rs`'s own dark-tick log line is read from the source, not
+  asserted by a step — `docs/30` § 30.8 states which of its claims are pixel measurements and which are not.
 - **Cellular.** `rmnet` and the QMI UIM path are still the `docs/16` gap. Airplane mode on this handset means the
   Wi-Fi radio. Calling it anything else on the glass would be the flashlight's crime again; the label belongs to the
   driver, not to a tile.
