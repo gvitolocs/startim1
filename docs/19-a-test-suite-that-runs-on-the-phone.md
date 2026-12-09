@@ -287,13 +287,13 @@ that pid and no other.
 
 ## 19.7 Not claimed
 
-* **A green `panel` row is not a smooth glass.** The two numeric cases are no longer parked: the serial-42 run answers
-  **23 pass with no `known-fail`**, and the gate line `p90_ms 100 <= 100` was read out of the phone's own report
-  (`docs/31` § 31.4). But that gate is a bound on a *count* of frames — coarse buckets, a window of 45 that drew — and
-  the very same line reports **38 of those 45 missing the 33 ms deadline**. So the reading is verified (against a
-  captured real block, in `tests/execute.rs`) and the threshold is met, and what neither proves is the page feeling
-  right. § 19.4 is why this bullet used to read "no `panel` number is green on the handset yet"; it is kept because the
-  reason it was written did not go away, only the parked rows did.
+* **A green `panel` row is not a smooth glass.** The two numeric cases are no longer parked: the 16:18Z run answers
+  **23 pass with no `known-fail`**, and the gate line it prints, `p90_ms 100 <= 100`, is quoted in `docs/31` § 31.4. But
+  that gate is a bound on a *count* of frames — coarse buckets, a window of 45 that drew — and the same line reports
+  **38 of those 45 missing the 33 ms deadline** (the buckets say so: 31 + 7 + 0 frames at or past 33 ms). So the reading
+  is verified (against a captured real block, in `tests/execute.rs`) and the threshold is met, and what neither proves
+  is the page feeling right. § 19.4 is why this bullet used to read "no `panel` number is green on the handset yet"; it
+  is kept because the reason it was written did not go away, only the parked rows did.
 * **Every `fps` figure in `docs/14` through `docs/18` is a tick rate, not pictures a second.** The report divides its
   frame counter by uptime, and that counter advances on ticks that drew nothing (§ 19.4) — the block itself prints how
   many, *"2164/2700 frames did nothing at all"*. The A/B comparisons in those documents still hold, because the same
@@ -354,21 +354,27 @@ step is a list of arguments, not a shell line. `tokenize` (`suite.rs:636`) will 
 which is why the panel's wording in `docs/28` § 28.6 was rewritten to be testable — and it will not keep a space inside
 an unquoted `run` argument.
 
-**The same trap on the `push` side, and the day the tool was a day old.** `docs/26` § 26.6 is where the rule lives:
-`run --report` mirrors the transcript into a file on the handset and writes the tally's exit code beside it, and "`push`
-passes the flag" — so a session that dies still leaves the part that happened. § 19.6 is the same rule seen from this
-side: one push at a time, redirect rather than pipe. Both were written about a chain whose ends were trusted. The hole
-was in the middle of it: the host binary composing the remote command line had been built the day before the report
-behaviour
-landed, so what reached the handset was `lucina-apptest run <suite>` with **no `--report` on it** — provable from the
-artifact rather than from memory: that build contains zero occurrences of the string `--report`. Three consequences, in
-the order they were found. The transcript on the phone kept its old mtime and its old tally — the blind push ran after
-16:00Z and the file still read `Dec 9 09:04`, seven hours and one run earlier; the local `ssh` died 84 s in and the
-remote runner stayed alive
-(`S`, sleeping on a timer, parented by the listening `lucina-sshd`) with nowhere left to write, which § 19.6 had already
-predicted; and with no report and no `rc` there was nothing to read back, so the run could be neither reported nor
-refuted. Stopping it is the route § 19.6 gives: find the pid by its `/proc` link and kill *that* pid and no other —
-never `pkill`, because this phone has one panel worth not touching (pid 2321, still the only one afterwards).
+**The same trap on the `push` side.** `docs/26` § 26.6 is where the rule lives: `run --report` mirrors the transcript
+into a file on the handset and writes the tally's exit code beside it, and "`push` passes the flag" — so a session that
+dies still leaves the part that happened. § 19.6 is the same rule from this side: one push at a time, redirect rather
+than pipe. Both were written about a chain whose two ends were trusted, and the hole was in the middle: the host binary
+composing the remote command line was an older build than the report behaviour, so what reached the handset was
+`lucina-apptest run <suite>` with **no `--report` on it**. Two things say so, and neither is the binary — it was rebuilt
+over itself five minutes later, so its strings are gone:
+
+* the run's own stream reaches **17 of the suite's 23 case headers** and 200 s of explicit `wait` steps before it stops
+  mid-case. A runner handed an option it does not know exits at once with ``unknown option for `run`: --report`` — that
+  is what the parser did before the flag existed — so it was never handed the flag;
+* nothing was written on the phone. Read back while that run was still going — the same probe answered the remote
+  runner `ALIVE` — `/data/lucina/apptest/startim1-glass.report` was still the 09:04 red run's file: 28,261 B, mtime
+  `2026-12-09 09:04:04`, unmoved seven hours later.
+
+So the transcript lied by not changing, the local `ssh` came to an end at 16:12 with exit 143 while the far side kept
+running, and with no report and no `rc` there was nothing to read back: the run could be neither reported nor refuted.
+The surviving remote process is stopped the way § 19.6 gives — find it by its `/proc/*/exe` link and kill *that* pid and
+no other (17596; TERM was enough), never `pkill`, because this phone has one panel worth not touching (pid 2321, still
+the only one afterwards). A **stale host binary silently downgrades a documented recipe**, and the recipe still looks
+like it ran.
 
 **A `push --case` that could not name the suite's own cases.** Two case names in `startim1-glass.suite` contain an
 apostrophe, and the filter check *refused* an apostrophe instead of escaping one, so the one-case recipe was unusable
@@ -381,27 +387,29 @@ backtick inside it — and then on the phone, where
 `push --case "a tenth of a turn's frames still fit under the 100 ms bucket"` answered **1 case, 5 steps in 3 s —
 1 pass**, `rc` = `0`.
 
-What the re-install measured, with the runner at `26f7ff1c…` (966,176 B) and the suite unchanged at `4bd69b0f…`, both
-digests verified on the far side: **23 cases, 232 steps in 378 s — 23 pass**, `rc` = `0`, report 28,718 B
+What the re-install measured, with the runner at `26f7ff1c…` (966,176 B, on the phone as of 16:12 and sha256-verified
+there) and the suite unchanged at `4bd69b0f…`: **23 cases, 232 steps in 378 s — 23 pass**, `rc` = `0`, report 28,718 B
 `5573efad14f83b81bd3a9f68e8b7bf86e953558ea8f98eff180bdaa5643f06dd` read out of the phone's own file, `/data` 37,284 KiB
-free. The panel binary did not move (`0ffa6882…`, the serial-42 `status` line printing `matches`), so the interesting
-thing is the percentile case read twice in two minutes: inside this run it closed at `worst 59.6 ms`, 45 frames that
-drew, buckets `0/0/2/5/31/7/0`, `p90_ms 100` pass; the one-case run above — the same case, the same bytes, finished
-16:19:00Z, which is also the run that overwrote that report with its own 1,504 B `0ad7d7ce…` — answered the same case at
-`worst 112.2 ms`, buckets `0/0/1/2/31/10/2`, **two frames past 100 ms**, `p90_ms 100` still green. That pair is
-§ 31.4's whole argument in two lines: a maximum nearly doubled between runs of unchanged code while the percentile said
-the same thing both times. The percentile is coarse in the direction that matters too — at 46 drawing frames the 90th
-rank is the 42nd and the buckets reach 44 inside `to 100`, so four frames may cross 100 ms before that gate moves — and
-it reads 100 even for the window in which none did, because a bucket is reported by its bound. `docs/31` § 31.4 has the
-arithmetic, and this is it arriving on its own rather than in a fixture. The retired `worst_ms <= 120` would have passed
-both windows; the two gates' real disagreement is the seven windows in § 31.4, not these.
+free. The panel binary did not move (`0ffa6882…`, the serial-42 `status` line printing `matches`), so the useful thing is
+that the percentile case was read twice on those unchanged bytes — once inside this run, once in the filtered run above.
+Inside the 23-case run it closed at `worst 59.6 ms`, 45 frames that drew, buckets `0/0/2/5/31/7/0`: **not one frame past
+100 ms**, and `p90_ms 100` — the gate reports its bucket's bound, so 100 is what a window with a clean tail prints. The
+one-case run at 16:19:00Z (which is also the run that overwrote that report; the phone holds 1,504 B `0ad7d7ce…` under
+that name now, and `5573efad…` survives in the transcript read back during the run) answered the same case at
+`worst 112.2 ms`, buckets `0/0/1/2/31/10/2`, **two frames past 100 ms**, `p90_ms 100` still green. That pair is § 31.4's
+whole argument in two lines: a maximum that goes 59.6 → 112.2 between two runs of unchanged code while the percentile
+says 100 both times. And the percentile is coarse in the direction that matters: with 46 frames that drew, the 90th rank
+is the 42nd, and 46 − 2 = 44 frames sit inside `to 100`, so the rank stays there until a **fifth** frame crosses — the
+gate is a bound on how many frames may be slow, not on how slow one may be. `docs/31` § 31.4 has the arithmetic. The
+retired `worst_ms <= 120` would have passed both windows; the two gates' real disagreement is the seven windows in
+§ 31.4, not these.
 
 ## 19.9 The two suites written after the table: what the instrument caught first
 
 `startim1-timesync.suite` and `startim1-tailnet.suite` joined the directory on 2026-12-08 (`docs/29`), and they are
-worth a section here because the lessons § 19.8 had taught by then were applied *before* the files ran instead of being
-discovered in
-a transcript afterwards. The clock ran three times against the same install and the tunnel four: the clock at
+worth a section here because the rule § 19.8's lessons add up to — measure an instrument's limit before asserting past
+it — was applied *before* those files ran, rather than being discovered in a transcript afterwards. The clock ran three
+times against the same install and the tunnel four: the clock at
 **4 cases, 48 steps in 17 s — 4 pass**, the tunnel at **5 cases, 53 steps in 20 s — 5 pass**, both `rc` = `0`.
 
 **The capture limit was measured before it was written into a file.** § 19.8's second block describes the boot suite
