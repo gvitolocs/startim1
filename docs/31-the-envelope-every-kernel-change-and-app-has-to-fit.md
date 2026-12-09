@@ -259,6 +259,18 @@ steps in 378 s — 23 pass**, `rc` = `0`, report 28,725 B
 `4bd69b0f525465741fb04bb62d8cc006194c3f09ba7fe3fb0e5749eae26b51e2`, steps digest `224add7975578003` identical at both
 ends. Nothing in the installed app changed between the red run and this one: the instrument moved.
 
+The instrument moved again at 16:18Z, and the runs are kept apart on purpose: runner
+`26f7ff1c879247bbf1422efa0ada087ecccb2881939e2d5abafc9fdb81e29891` (966,176 B — `push` learned to quote a case filter,
+`docs/19` § 19.8) against the same suite `4bd69b0f…`, **23 cases, 232 steps in 378 s — 23 pass**, `rc` = `0`, report
+28,718 B `5573efad14f83b81bd3a9f68e8b7bf86e953558ea8f98eff180bdaa5643f06dd`. Its percentile case closed at
+`worst 59.6 ms`, buckets `0/0/2/5/31/7/0` — 45 frames that drew, none of them past 100 — and `p90_ms 100` **pass**
+anyway, because a bucket is reported by its bound. The same case, alone, a minute later at 16:19:00Z (`push --case`, the
+run that proved the filter) answered `worst 112.2 ms` with buckets `0/0/1/2/31/10/2`: two frames past 100 ms in 46 drawing
+frames, which is under a tenth, so the rank stays in the bucket and the gate still passes. The retired `worst_ms <= 120`
+would have passed both windows, and this pair is why it is retired: a maximum that nearly doubles between two runs of
+unchanged bytes is not a threshold, while the percentile said 100 both times. The seven windows in the tally above are
+where the two gates genuinely disagree. `7a0daa16…` stays the identity of the 10:02Z run, not of these.
+
 The reusable lesson for any app on this glass: **report a window, not a lifetime total, expect the average to hide the
 defect, never gate on a maximum without re-running it, and gate on the bucket the instrument already counts** — a
 threshold has to be coarse enough to be the thing the code can actually resolve. `docs/18` and `docs/30` §30.4 are the
@@ -356,7 +368,7 @@ and `/dev/mtd0..17` plus `/dev/mtdblock0..17` all exist — partitions 0–7 rea
 |---|---|
 | `mtd12 userdata` | `0x0af00000` = 183,500,800 B ÷ 131,072 = **1,400 PEB** |
 | UBI | `usable_eb_size` = **126,976 B** (PEB − 4 KiB of headers), volume `ubi0_0` holds `reserved_ebs` = **1,381** LEBs, `data_bytes` = 175,353,856, `alignment` 1, `type` dynamic, `corrupted` 0 |
-| what `df` reports | `ubi0_0 156432 113272 38324 75% /data` — **19 PEB sit outside the volume, and the 175,353,856 B the volume holds is reported as 160,186,368 B usable, a 15,167,488 B gap.** The gap is measured; that it is journal and commit space is an inference, and `docs/11` §11.2 already declines to prove UBIFS free-space accounting (it records a 960 KiB delta it could not explain either). Design against the number `df` prints, not the one `data_bytes` does |
+| what `df` reports | `ubi0_0 156432 113272 38324 75% /data` — **19 PEB sit outside the volume, and the 175,353,856 B the volume holds is reported as 160,186,368 B usable, a 15,167,488 B gap.** The gap is measured; that it is journal and commit space is an inference, and `docs/11` §11.2 already declines to prove UBIFS free-space accounting (it records a 960 KiB delta it could not explain either). Design against the number `df` prints, not the one `data_bytes` does, and write the time beside it: three `space`-step readings taken off this handset inside one boot — **38,324 KiB at 09:04Z, 38,012 KiB at 10:02Z, 37,284 KiB at 16:18Z**, the last one the line inside the `5573efad…` report above, the first two read from their runs while they were on the phone and since overwritten. No attribution is offered for the 1,040 KiB between the first and the last: a re-pushed runner, several transcripts and hours of `panel.log` all move in the same direction here and none of them was measured against the delta |
 | `CONFIG_MTD_UBI_BEB_RESERVE` | **1** — one bad-block PEB reserved out of 1,400. A PEB that goes bad late has nowhere to go |
 | `/system` | `mtdblock11`, yaffs2, mounted **read-only** |
 | microSD | `mmcblk0p1`, vfat, 61,777,920 kB, mounted `noexec` (`docs/01-device.md`); what the reading library puts on it is `docs/24` |
