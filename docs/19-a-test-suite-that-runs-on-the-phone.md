@@ -206,10 +206,31 @@ restored in every one of those give-backs, and the phone was reachable throughou
 gate moved: 85 steps now, with the needle on the clause that survives (`default via` **and** `is back`), six seconds for
 the link to settle, and one duplicate clause deleted because `Step::Log` scans from the *case* start and would have
 passed the deadline half on the tile half's sentence. Against serial 42: **3 cases, 85 steps in 201 s — 3 pass**, `rc`
-= `0`, report 7,675 B `b47ca156…`. The row above is the serial-40 run and these are the current ones. Every *other* row
-is still the 2026-12-08 serial-40 record too: `startim1-glass` and `startim1-appupdate` pin installed bytes and a
-`staged/40` record, and those pins are re-keyed by running them, not by editing them. `docs/30` § 30.7 has the three
-runs and the two needles.
+= `0`, report 7,675 B `b47ca156…`. The row above is the serial-40 run and these are the current ones.
+
+**The rest of the table has been re-keyed to serial 42 and re-run, and the glass came back green on the case that was
+red forty minutes earlier.** `startim1-glass` and `startim1-appupdate` pin installed bytes and a record path, and those
+pins are re-keyed by running them, not by editing them: at 42 they assert `staged/42` — whose record is 316 B and names
+one member, `lucina-app-glass 3410660 0ffa6882…` under key `1917f5ee6197c1fd` — and `apps/previous` holding serial 41's
+`e560a9ea…`. Read out of the phone's own report files, with the `rc` beside each: appupdate **9 cases, 161 steps in
+10 s — 9 pass**, `rc` = `0`, 16,472 B `54eb4c8e…`; timesync **4 cases, 48 steps in 17 s — 4 pass**, `rc` = `0`, 4,080 B
+`facc2c00…`; glass **23 cases, 232 steps in 378 s — 23 pass**, `rc` = `0`, 28,142 B `cdf5ba64…`.
+
+The glass row needs the sentence that belongs to it, because an hour before that run the same case answered **22 pass,
+1 FAIL**, `rc` = `1`, 28,261 B `b9975bd3…`, with `worst_ms` **142.7** against the 120 gate. The re-run, same installed
+release, same executed steps, printed `worst 55.2 ms` in the same position and `11.27 ms drawing` beside it against
+11.31. Both figures stay in the record and `docs/31` § 31.4 keeps the five-row table, because the pair is itself the
+finding: **a gate on the maximum of the ~45 frames that draw in one 5 s window is not reproducible.** `docs/26` proved
+that about a count — `ticks >= 100` answering 89 / 112 / 97 / 115 on one binary — and a maximum is the worse case of the
+same instrument, since a count wanders a little and a maximum wanders completely. None of this proves the panel is fine
+and none of it proves serial 42 regressed: the ~130 ms of uncounted time in the 142.7 sample happened, it is
+intermittent, and it is still nameless (`docs/31` § 31.12). **The threshold was not moved**, and the suite is not being
+called green on a statistic that flips.
+
+Two rows are still the 2026-12-08 serial-40 record because they have not been re-run against 42: `startim1-boot`
+(8 / 33) and `startim1-tailnet` (5 / 53), plus `startim1-net` (6 / 52) — whose installed-bytes claim is against
+`staged/37`, which serial 42's one-member record does not touch. `docs/30` § 30.7 has the three radio runs and the two
+needles.
 
 The row that used to read *7 pass, 1 known-fail* was a published claim about the device, and it was wrong — not about
 the hardware, about the instrument. The parked case was `run /bin/cat /init` followed by `out lucina-app-glass`, on the

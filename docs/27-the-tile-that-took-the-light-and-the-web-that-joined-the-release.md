@@ -40,6 +40,22 @@ radiowrap — `grep` for `airplane|flight|torch` returns two unrelated hits, an 
 phrase. Neither is dressed up as a tile that does nothing. *Airplane mode went in the next hour, with the self-restoring
 deadline the Owner asked for: `docs/28`.*
 
+**Erratum, 2026-12-09 — the `/sys/class/leds/` sentence above is wrong, and no read in this corpus produced it.**
+`ls /sys/class/leds` on the running handset gives **six** nodes: `lcd-backlight`, `keyboard-backlight`, `amber`,
+`blue`, `green`, `red`. `readlink -f <node>/device` separates them into two different kinds of lamp: only
+`lcd-backlight` hangs off `platform/msm_fb.525057` — that is the GPIO lamp `docs/16` §16.3 watched pull gpio-96 down —
+while the other five hang off `platform/pmic-leds`. Those five are PMIC current sinks with `max_brightness` 255, each
+accepting and returning 255, and moving **no GPIO at all**: a `/sys/kernel/debug/gpio` dump taken before and after all
+four colour nodes were driven to 255 and back was byte-identical (md5 `8f42b5f8…`). They also carry `blink` and **no
+`trigger` file**, so the standard leds-class method of making an indicator follow an event does not exist on this
+kernel; the vendor's PMIC interface is wearing the `leds` directory.
+
+What that settles is only that the claim "and nothing else" was false: the nodes are **there**, so a torch or a
+notification indicator is a hardware question rather than a software one. What it does not settle is whether any of the
+four colour lamps emits light — a PMIC sink has no sysfs witness, and nobody has looked at this handset while writing
+255 to `red`. This file therefore neither promises a flashlight nor rules one out, and no tile has been added on the
+strength of this paragraph. `docs/31` §31.5 keeps the table, and §31.12 keeps the open question.
+
 ## 27.2 The two lamp defects, found by a `FAIL` and not by a screenshot
 
 The sheet's Screen tile had been in the code for four releases and had never been measured at the hardware. It was
