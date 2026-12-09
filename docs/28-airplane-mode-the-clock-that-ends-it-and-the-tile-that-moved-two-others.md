@@ -92,8 +92,8 @@ Network unreachable (os error 101)
 and the reader's bytes had not changed since that suite last passed. What had changed is that the airplane tile had been
 used on this handset several times that evening, and the default route had gone out with the last `wlan0 down`. The
 report that carried that answer was overwritten by the re-run in § 28.6 before this document could cite its digest, so
-what survives is the sentence as recorded in the suite's own header — § 41.6 a third time, and the reason that header
-now quotes a failing run as carefully as a passing one.
+what survives is the sentence as recorded in the suite's own header — `docs/19` § 19.6's rule caught me a third time,
+and the reason that header now quotes a failing run as carefully as a passing one.
 
 **Why.** `ip link set wlan0 down` drops every route that lives on that interface, and `up` re-creates only the
 connected-subnet route, from the address the interface still holds. The default line on this handset is static:
@@ -160,7 +160,8 @@ interrupted run below left open.
 
 **The demonstration nobody scheduled.** Between the failing run and the passing one, a run was stopped on purpose while
 the radio was down. What was stopped was my side of it: the local transcript ends 245 bytes into case 1, last written at
-22:53:28Z — § 41.6's defect wearing my own clothes, a killed stream that is not a result. The handset kept its half of
+22:53:28Z — a killed stream, which is the defect `docs/19` § 19.6 warns about and § 28.7 of this document states in
+full: a stream that dies mid-case is not a result. The handset kept its half of
 the window, and what it left behind is the evidence: the mark on tmpfs read `1796770545 -` — a deadline of 22:55:45Z and
 a `-` where the gateway should be, because at that moment the handset genuinely had no default route to record — and 120
 seconds later `panel.log` said

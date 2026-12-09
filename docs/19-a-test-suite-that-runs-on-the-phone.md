@@ -1,4 +1,4 @@
-# 19 — A test suite that runs *on* the phone: `lucina-apptest`, sixteen verbs, and the numbers it refused to invent (2026-12-06, 13:30 → 2026-12-08, 23:20)
+# 19 — A test suite that runs *on* the phone: `lucina-apptest`, sixteen verbs, and the numbers it refused to invent (2026-12-06, 13:30 → 2026-12-08, 23:53)
 
 The owner's sentence, quoted as sent: **"also create and document a test suite for also furture app testing"**.
 Everything before this document verified a release by hand: an `ssh` with a `sha256sum`, a log in `/tmp`, a benchmark
@@ -6,7 +6,7 @@ script that lived in `/tmp` and had to be retyped every time. That is not a test
 lost a whole benchmark run to one character of shell quoting, and how a discarded table of numbers came to be
 published as a correction.
 
-So this is the durable version: a suite **language**, an interpreter that runs on the handset, six suite files in the
+So this is the durable version: a suite **language**, an interpreter that runs on the handset, eight suite files in the
 tree, and a report that carries its measurements instead of a verdict.
 
 ## 19.1 Why a file and not `#[test]`
@@ -178,13 +178,13 @@ appears the moment someone writes the never-dim setting says the opposite of it.
 below rather than quietly patched, because that crate is another lane's and this suite has no business editing the
 app it measures.
 
-## 19.5 The six suite files, and what the handset answered
+## 19.5 The eight suite files, and what the handset answered
 
 Run on the handset against the release installed on it. The column below is **2026-12-08, serial 40 installed**, and
 every figure in it is a summary line the phone wrote into its own report file (`/data/lucina/apptest/<suite>.report`,
 with the exit code in the `.rc` beside it) rather than a number copied from the last edit; the first run of these files,
 2026-12-06 with serial 19 installed, was 8 cases / 26 steps, 11 / 52 in 392 s, 9 / 50 and 10 / 37 in 185 s, and the
-growth is the cases this project added since (§ 20.4, `docs/22`, `docs/25`, `docs/27`, `docs/28`).
+growth is the cases this project added since (§ 20.4, `docs/22`, `docs/25`, `docs/27`, `docs/28`, `docs/29`).
 
 | suite | result | what it guards |
 |---|---|---|
@@ -193,6 +193,8 @@ growth is the cases this project added since (§ 20.4, `docs/22`, `docs/25`, `do
 | `startim1-net.suite` | **6 cases, 52 steps in 1 s — 6 pass** | the reader as shipped: its bytes claimed by `staged/37/update-record`, a fixture page painted through `--render` with no wire and no window (460,815 B, exact), a dead address that answers in a sentence and exits 1 instead of hanging, the memory card read over `file://` with no radio and no server, and one TLS fetch over the air the handset is sitting on |
 | `startim1-radio.suite` | **2 cases, 59 steps in 167 s — 2 pass** | the airplane window: the cut the kernel agrees to, the second press that ends it, **130 s in which nothing touches the glass** and the deadline gives it back anyway, the mark on tmpfs appearing with the link down and vanishing after it, `default via` missing from the routing table while the radio is cut and present after every one of the three give-back paths, and one packet reaching `1.1.1.1` and coming back (`docs/28` § 28.3, § 28.6) |
 | `startim1-appupdate.suite` | **9 cases, 141 steps in 8 s — 9 pass, no known-fail** | the update path, answered by the phone that runs it: the first case is a **relation** (`grep` of the state file against the pinned digest) so a file cannot stay green while describing history instead of a device — it fired on its own on 2026-12-08 and reported **3 pass, 6 FAIL** the moment the handset moved to a serial the pins did not name — then installed identity, state file against the bytes on the flash, nothing half-installed, the artifact in `incoming/` verifying, the staged copies against their records, two refusals that leave both binaries untouched, and `rollback --check` proving **serial 39 from `apps/previous`, one file** (`docs/25` §§ 25.3–25.5, `docs/26` § 26.4, `docs/28` § 28.5) |
+| `startim1-timesync.suite` | **4 cases, 48 steps in 17 s — 4 pass** | the clock as shipped: exactly one instance, `/bin/date` answering this year, the `default via` line that has to exist before the service dials anything, two `--once` rounds of which the second must say `moved by 0 s` (the proof a second sync does not drag the clock), the installed bytes plus the release record that *does not* name them, and a case that cuts the radio with the airplane tile and asks the clock whether it can reach anything — `exit 1` with no `clock set from` while `wlan0` is down, the server named again after the tile's give-back |
+| `startim1-tailnet.suite` | **5 cases, 53 steps in 20 s — 5 pass** | the thing this phone is sshed through: the status file at mode 600 with the three fields that mean the feature (`"state":"running"`, `"hostname":"startim1"`, `22=127.0.0.1:22`), the node key on `/data` private with both tmpfs spellings proven absent, the tunnel's own bytes pinned, exactly one `sshd` listener in state `0A` before the port-22 bridge can mean anything, the name file proven written *and* proven unread, the tunnel proven to have no netdev so the phone's own programs route around it, and one instance still alive after a 12-second airplane window |
 | `TEMPLATE.suite` | **10 cases, 37 steps in 7 s — 7 pass, 1 FAIL, 1 known-fail, 1 skip** | the file an author copies: one case per verb group, a `skip` that stops a case and says why, a parked case, and the `panel` case that § 19.4 used to park — un-parked, because a report block became a window on a clock and there is a number to assert now. The **FAIL is the file working as written**: its byte pin still names serial 30's glass, so `file … size 3238684` reads `3409408 B, expected 3238684` against 40. A template whose numbers are frozen is a demonstration of the drift guard, and re-keying it is the release's job, not the copy's |
 
 The row that used to read *7 pass, 1 known-fail* was a published claim about the device, and it was wrong — not about
@@ -239,8 +241,10 @@ that pid and no other.
 * **It tests what is installed, not what the eye sees.** `--preview` output is compared against the digests
   `docs/18` certified, which proves the renderer; nothing screenshots `/dev/fb0`, so a driver-level fault that leaves
   the app's own output intact is outside this tool.
-* **Three of the six shipped apps have no suite** (`lucina-shell`, `lucina-tailnet`, `lucina-timesync`). The verbs to
-  write them exist, and the boot suite already checks their bytes and their executability.
+* **One of the six shipped apps has no suite** (`lucina-shell`). The verbs to write it exist, and the boot suite already
+  checks its bytes and its executability, but a suite of its own would have to launch it against `/dev/fb0` while the
+  panel holds the glass, and a case that grabs the framebuffer spends part of the three supervised starts `/init` allows
+  per boot. It is another lane's crate, so the reason for leaving it is stated rather than the gap quietly closed.
 * **The refusals are a wall, not a sandbox.** They stop a typo in a text file from becoming a flash write. They do not
   stop a determined `run /bin/dd`, because the tool runs as root on a rooted handset; the honest description of that
   boundary is in § 19.2.
@@ -289,3 +293,49 @@ other direction: a
 step is a list of arguments, not a shell line. `tokenize` (`suite.rs:636`) will not emit an apostrophe into a needle —
 which is why the panel's wording in `docs/28` § 28.6 was rewritten to be testable — and it will not keep a space inside
 an unquoted `run` argument.
+
+## 19.9 The two suites written after the table: what the instrument caught first
+
+`startim1-timesync.suite` and `startim1-tailnet.suite` joined the directory on 2026-12-08 (`docs/29`), and they are
+worth a section here because the three lessons above were applied *before* the files ran instead of being discovered in
+a transcript afterwards. The clock ran three times against the same install and the tunnel four: the clock at
+**4 cases, 48 steps in 17 s — 4 pass**, the tunnel at **5 cases, 53 steps in 20 s — 5 pass**, both `rc` = `0`.
+
+**The capture limit was measured before it was written into a file.** § 19.8's second block describes the boot suite
+parked for four releases on an assertion that could never have passed; the clock suite would have made the same mistake
+in its very first draft, because `lucina-timesync` reports its work into the kernel log rather than into a file and the
+natural step is `run /bin/busybox dmesg` then `out clock set from`. Measured on the handset at 23:25Z, before writing
+it: `dmesg | grep -c lucina-timesync` answers **5**, `dmesg | head -c 2000 | grep -c lucina-timesync` answers **0** — the
+ring buffer's first two thousand characters are boot noise, and the oldest surviving clock line sits at uptime
+241,220 s. So that file has no `dmesg` step, and the clock is proved through its own `--once` door, whose entire output
+is one line. A `known-fail` is a claim about the device; the corollary is that a *planned* assertion is one too, and the
+cheap way to check it is to run the command by hand before putting it in a gate.
+
+**A status field is not a wire.** The tunnel writes `/run/lucina/tailnet.json` with `control_connected` in it, and a
+`true` there reads exactly like "reachable" — so the field was watched across a 130-second airplane window at
+23:28–23:31Z: `operstate` went `down`, the routing table lost its `default via` line, and `control_connected` answered
+`true` in all thirteen samples while `peer_count` never moved off 16. Only `last_error` reacted, and it reacted ten
+seconds *after* the radio came back. Those are the app's own last known answers, refreshed on the app's own cadence.
+The suite therefore asserts the fields that name a configuration (`"state":"running"`, `"hostname":"startim1"`,
+`22=127.0.0.1:22`) and takes reachability from outside the phone — the `ssh` that returned the handset's clock and the
+`ping -c 2` that answered `2 received`, both from the build host, plus the delivery of the run itself through the
+tunnel under test. Generalised: **ask which side of the boundary the evidence is on.** A field written by the program
+under test can prove what that program believes, never what the link does.
+
+**Two of this handset's coreutils crash, and a crash prints nothing.** `busybox awk` segfaults (`docs/27` § 27.5), and
+`busybox diff` does too — measured 23:38Z on two one-line files, exit **139**. Both suites were edited after they had
+run, so "the steps in the repo are the steps that were measured" had to be proved on the phone, and the obvious proof —
+a `diff` — returns an empty output followed by a crash notice, which reads like agreement. The identity is a digest
+instead: `grep -v "^#" <suite> | sha256sum`, `be1fe741…` for the clock and `5966c03f…` for the tunnel, the same value on
+the handset and on the build host. That points at a property worth demanding of a suite in general: the tunnel report
+came out byte-identical across four runs (4,697 B, sha256 `3a833ab8…`) precisely because no step in it prints the wall
+clock, so a release that changes one of those facts changes the digest, and a release that changes nothing cannot be
+told apart from these runs. The fourth of them was started from a file whose header prose had just been corrected — a
+sentence about how long the radio stayed down was wrong about the case it described — six seconds cut, six waiting for
+the link back — which moved the *full-file* digest twice, to `a3b4681e…` and then to `944b0726…` when the paragraph was
+re-flowed, and left the steps digest exactly where it was. Two digests, two different questions,
+and only one of them is the gate. The clock report does print `/bin/date`, so its three digests differ: the difference
+between a gate and a transcript.
+
+Nothing was built, installed or flashed to write these two files, and the § 19.7 gap — `lucina-shell` — is deliberately
+still there, for the reason now stated in it.
