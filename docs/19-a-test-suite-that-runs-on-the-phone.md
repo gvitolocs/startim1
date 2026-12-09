@@ -145,12 +145,23 @@ none of them. The blocks that *did* land read `36000 frames in 4261.1 s (8.4 fps
 over the panel's life, not pictures a second. `docs/14` § 14.4's 27–29 fps was a fresh process animating almost every
 tick; a panel that has been up an hour and spends most of its life dark reports 8.4.
 
-So a case that wants a number needs two blocks or it says so: the runner parses every block, subtracts consecutive
-ones and asserts the **difference**, so a pass line reads `fps 25 >= 20 (the 300 frames between two reports)`; a
-metric with no difference to take falls back to the run's value and the line says `(cumulative since the panel
-started)`, never silently. The two numeric cases are parked with those numbers in their reason. The fix is one counter
+So a case that wants a number needed two blocks or it said so: the runner *used to* parse every block, subtract
+consecutive ones and assert the **difference**, so a pass line read `fps 25 >= 20 (the 300 frames between two reports)`;
+a metric with no difference to take fell back to the run's value and the line said `(cumulative since the panel
+started)`, never silently. The two numeric cases were parked with those numbers in their reason. The fix is one counter
 for ticks and one for draws and `report()` called on a wall clock with per-window figures — an app release, not a
 suite edit — and the day it lands, `FIXED` says so.
+
+**That paragraph is history now, and it landed the way it says it should: an app release.** `report()` writes on a wall
+clock and counts the frames since its previous block, so a block *is* a window — the log reads
+`panel: 152 frames in 5.0 s (30.2 fps), screen build` while lit and `panel: 0 frames in 60.0 s (0.0 fps), screen build`
+while dark (2,239 of those 5 s headers in the 4,037,535 B file) — the subtraction is gone from the reader so a suite
+cannot mistake a lifetime average for the seconds it was measuring, and a pass line says
+`fps 22.3 >= 12 (the newest window closed after the case's last step)`. The numbers the parked cases could not take
+then are ordinary steps today: `fps >= 12`, `ticks >= 140`, `drew <= 20` and `dark <= 0` all pass in
+`startim1-glass42b.report`, read on 2026-12-09 at 10:02Z, and that report holds no `known-fail` line at all — the two
+parked cases were un-parked as ordinary steps once the app reported a window, which is the outcome the parking lot
+exists to make visible rather than permanent.
 
 **A page key is a keypad event, and the suite was writing it to the wrong node.** `right;right;left` on
 `/dev/input/event1` produced no `key ->` line and the runner said so, which is the correct answer to the wrong
@@ -224,8 +235,17 @@ finding: **a gate on the maximum of the ~45 frames that draw in one 5 s window i
 that about a count — `ticks >= 100` answering 89 / 112 / 97 / 115 on one binary — and a maximum is the worse case of the
 same instrument, since a count wanders a little and a maximum wanders completely. None of this proves the panel is fine
 and none of it proves serial 42 regressed: the ~130 ms of uncounted time in the 142.7 sample happened, it is
-intermittent, and it is still nameless (`docs/31` § 31.12). **The threshold was not moved**, and the suite is not being
-called green on a statistic that flips.
+intermittent, and it is still nameless (`docs/31` § 31.12). **The threshold was not moved** at that point, and the suite
+was not being called green on a statistic that flips — it stayed red-or-green by chance, and the question went to the
+Owner.
+
+The ruling came back as "gate it on the percentile the histogram buckets already count, keep 120 out of it", and that is
+now what the step does: `panel ${log} p90_ms <= 100`, ranked by the reader out of the seven counts the same block prints,
+with 120 gone because a percentile can only be gated on a bound the app measures (`docs/31` §31.4 has the arithmetic, the
+case's rename, and both costs of the change). Re-keyed and re-run at 10:02Z against the same installed 3,410,660 B panel:
+**23 cases, 232 steps in 378 s — 23 pass**, `rc` = `0`, 28,725 B `1277c11e…`, whose gate line reads `p90_ms 100 <= 100`
+beside `worst 54.9 ms … buckets 0/0/2/5/35/7/0` — the 142.7 ms frame is not being argued away, it is simply no longer the
+thing a case is decided on.
 
 Two rows are still the 2026-12-08 serial-40 record because they have not been re-run against 42: `startim1-boot`
 (8 / 33) and `startim1-tailnet` (5 / 53), plus `startim1-net` (6 / 52) — whose installed-bytes claim is against

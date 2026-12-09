@@ -116,7 +116,9 @@ proved by digest rather than by argument, and it is why the pins were *not* re-c
 Both new cases passed on the first run: `a page at rest bakes the photograph the next turn needs` reads the two bake
 lines with `file` — a boot-time line sits outside the byte marks a case takes for itself, which is why it cannot be a
 `log` step — and `a turn's worst frame is no longer a photograph being blurred` measured `worst_ms 54.2` over four
-injected turns.
+injected turns. That case is quoted by the name it carried on serial 24, because it is the name the step line printed;
+serial 42 renamed it `a tenth of a turn's frames still fit under the 100 ms bucket` when its gate stopped being a
+maximum (`docs/31` §31.4, `docs/19` §19.5).
 
 The failure was the *older* storm case, on one window: `ticks >= 100` when the newest window held 92 —
 *92 frames of 92 ticks at 18.4 fps, 45.25 ms drawing + 7.03 ms writing, worst 237 ms*. Run again it reported 108 frames

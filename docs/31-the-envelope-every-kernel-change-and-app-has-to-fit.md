@@ -155,8 +155,8 @@ The app's own numbers, from `crates/lucina-app-glass/src/panel.rs`:
 | `DESIGN_W` | 360.0 dp; the page is 320 px, so `K = 320/360` (`docs/15`) | `panel.rs:66` |
 | histogram buckets | 8 / 16 / 25 / 33 / 50 / 100 / over-100 ms, plus `worst` and a miss count | `panel.rs:1507` |
 
-Five runs of the same case — `startim1-glass.suite`, "a turn's worst frame is no longer a photograph being blurred" —
-across four releases of the app:
+Five runs of one case — `startim1-glass.suite`, under the name it carried until the last row of this table made it a
+lie ("a turn's worst frame is no longer a photograph being blurred") — across four releases of the app:
 
 | release | finished | fps | px/frame | draw_ms | write_ms | frames past 33 ms | **worst_ms** | gate |
 |---|---|---|---|---|---|---|---|---|
@@ -197,9 +197,72 @@ prose was still keyed to serial 40 — steps digest `9f40e8b2e16c34c6…` agains
 two-digest rule strips only column-0 `#` lines, so prose inside a case moves the digest without moving a single step.
 The 09:36Z run used the repository file itself.
 
+**The gate that replaced the maximum.** The ruling on the pair above was to gate on the percentile the histogram buckets
+already count, and to keep 120 out of it. `crates/lucina-apptest/src/panel.rs` now keeps the block's seven counts as
+`buckets: Option<[f64; 7]>` — read by anchor token, with the anchors *counted*, so a reworded line leaves the histogram
+absent rather than shifted one place — and answers `p50_ms`, `p90_ms`, `p95_ms`, `p99_ms` by nearest rank over
+`BOUNDS = 8/16/25/33/50/100` plus an open bucket that reads as infinity (`panel.rs:91`). The step is
+`panel ${log} p90_ms <= 100`, and the case is now `"a tenth of a turn's frames still fit under the 100 ms bucket"`,
+because a case named for a worst frame that gates a percentile is exactly the defect this corpus argues about.
+
+| window | finished | buckets 8/16/25/33/50/100/over | drew | worst | p50 | p90 | p99 | `worst<=120` | `p90<=100` |
+|---|---|---|---|---|---|---|---|---|---|
+| serial 42, red | 09:04Z | 0/0/2/4/27/8/1 | 42 | 142.7 | 50 | 100 | >100 | **FAIL** | pass |
+| serial 42, green | 09:36Z | 0/0/2/4/37/5/0 | 48 | 55.2 | 50 | 100 | 100 | pass | pass |
+| serial 42, new gate | 10:02Z | 0/0/2/5/35/7/0 | 49 | 54.9 | 50 | 100 | 100 | pass | **pass** |
+
+Read the third row's arithmetic, because `p90_ms = 100` is easy to over-read: 49 frames drew, 42 of them cost ≤ 50 ms and
+seven sat in the 50–100 ms band, **none went past 100 ms**, and the 45th of 49 in rank order lands in the bucket whose
+upper bound is 100. The answer's resolution is the bucket width, so a threshold belongs on a bound and nowhere else —
+which is why 120 cannot survive the change: 120 was a midpoint between serial 23's 125–162 ms windows and serial 24's
+54.5 and 59.4 ms, and a percentile can only ever answer 8/16/25/33/50/100/∞.
+
+`p90` rather than `p99` for one reason: **at n ≤ 100 the nearest rank of 99 % is n itself**, so p99 *is* the maximum and
+would reimport the fragility — rows one and two above read p99 as >100 and 100, which is 142.7 and 55.2 wearing a
+statistic's name. The 411-frame block of `docs/18` shows the other half: 1 % of 411 is 4.1 frames, only one went over
+100 ms, so there p99 is a real percentile (100) rather than the outlier (400.9 ms).
+
+What it costs, stated rather than glossed: a tenth of a window is not where a single frame lives. The block that
+motivated the case in the first place — `docs/18`'s 411 frames, one of them 400.9 ms — reads **p90 = 50**, so this case
+can no longer fail the build it was written for. The worst frame is still printed in every step line, for a human.
+
+And over the whole log, the two gates are not the same question. `grep "frames that drew" /data/lucina/logs/panel.log`
+gives **5,662 blocks**; the reader parsed every one, and in every one the four buckets under 33 ms sum exactly to the
+block's own `drew − miss` — two independent counts of the same frames agreeing 5,662 times. **588** of them hold 20–100
+drawing frames, which is the size of the window a turn case reads (42, 48 and 49 in the three rows above). The other
+5,074 are not windows this gate could be handed: **4,553 counted no drawing frame at all** because the glass was dark,
+399 held between 1 and 19, and 122 were larger — a heavy animation window reaches 112, and blocks written before the
+panel reported on a wall clock span minutes. The comparison below is therefore restricted to the 588 this gate can
+actually be given, and the direction of it does not depend on that cut: across all 5,662 blocks, 248 had a frame past
+120 ms and 39 had a p90 past 100:
+
+| | count | of 588 |
+|---|---|---|
+| at least one frame over 100 ms | 242 | 41 % |
+| `worst_ms > 120` — the old gate would fail | 185 | 31 % |
+| …and the whole >120 ms tail is **one single frame** | 107 | 18 % |
+| old gate fails, new gate passes | 174 | 30 % |
+| `p90 > 100` — the new gate fails | 18 | 3.1 % |
+| …of which the old maximum passed | 7 | 1.2 % |
+
+So a frame over 100 ms is ordinary on this handset (41 % of windows), which is what `worst_ms <= 120` was silently
+gating on and why 142.7 arrived forty minutes after 55.2 with nothing changed. But the new gate is not merely the softer
+one: it fails 18 of these windows and **7 of them the maximum passed** — windows where a tenth of the frames went past
+100 ms without any one frame being the story. Those are the regressions worth catching, because they say the draw path
+got slower for a class of frames rather than once.
+
+The citable run of the new gate, off the handset at 10:02Z against the same installed 3,410,660 B `lucina-app-glass`
+(`0ffa6882…`, named by `staged/42/update-record` — the case that pins it is the run's first two steps): **23 cases, 232
+steps in 378 s — 23 pass**, `rc` = `0`, report 28,725 B
+`1277c11e9972a0cc98c35b867192485fec8dfdff60a3ed8ac12f3d72aa90a8ec`, pushed runner
+`7a0daa164a5c441b937c1df285bca60fea498c0abb7aec9da09b54ffd1de47ee` (964,944 B) and suite 40,051 B
+`4bd69b0f525465741fb04bb62d8cc006194c3f09ba7fe3fb0e5749eae26b51e2`, steps digest `224add7975578003` identical at both
+ends. Nothing in the installed app changed between the red run and this one: the instrument moved.
+
 The reusable lesson for any app on this glass: **report a window, not a lifetime total, expect the average to hide the
-defect, and never gate on a maximum without re-running it.** `docs/18` and `docs/30` §30.4 are the first two halves of
-that sentence arriving twice; §31.4 is the third half arriving once.
+defect, never gate on a maximum without re-running it, and gate on the bucket the instrument already counts** — a
+threshold has to be coarse enough to be the thing the code can actually resolve. `docs/18` and `docs/30` §30.4 are the
+first two halves of that sentence arriving twice; §31.4 is the last two arriving in one release.
 
 ## 31.5 The two knobs, and one thing never to touch
 
@@ -429,6 +492,10 @@ and a real one:
   newest block (`exec.rs:436`) — so size a case's `timeout` to the app's slowest honest block interval (5 s lit, 60 s
   dark, §31.4) and let the step do the waiting.
 * a case that times out reports the steps it never ran, and a failing step does not end the case.
+* the `p50_ms` / `p90_ms` / `p95_ms` / `p99_ms` metrics are the only ones a suite **computes** rather than reads: they are
+  the nearest rank over the seven counts `panel.rs` prints (`panel.rs:91`), so the samples stay the app's and the rank is
+  the suite's. Resolution is a bucket width, and a block whose histogram cannot be parsed has no percentile at all — the
+  step fails with `; histogram unread` in the line rather than falling back to a number that happens to be readable.
 * nothing is written to flash by a suite, by construction: any step naming an MTD device, `/dev/block`, `/dev/diag`
   or a flashing program is refused when the file is parsed.
 * that refusal list is **a wall, not a sandbox** — `docs/19` §19.7 states it plainly: it stops a typo in a text file
@@ -462,14 +529,15 @@ and a real one:
 1. **the ~130 ms of uncounted time behind the worst frame.** §31.2's reclaim numbers and the UBIFS commit are the
    candidates; neither has been shown to be the frame. What the two serial-42 runs settled is that it is
    **intermittent** — 142.7 ms and 55.2 ms from one release and one file (§31.4) — so the open question is what event
-   occupies some windows and not others, not why a code path got slower. The gate itself is not the answer either way:
-   a threshold on the maximum of ~45 samples flips between runs with no change to anything.
+   occupies some windows and not others, not why a code path got slower. The gate moved off the maximum for that reason
+   (§31.4), and moving it resolved nothing about the cause: a `p90` deliberately does not look at a lone frame, so this
+   event is now *outside what the suite measures* rather than explained by it.
 2. **that the vibration motor moves.** `echo 60 > …/vibrator/enable` returns 0 and the attribute reads back 0, which
    is the `timed_output` contract; nobody has felt this handset buzz. One hand on the phone settles it.
 3. **whether the four colour LEDs emit light.** They are real nodes on `platform/pmic-leds`, they accept and return
    255, and they move no GPIO — but a PMIC current sink has no sysfs witness, so only eyes settle it. `docs/27` §27.1
-   says `/sys/class/leds` holds `lcd-backlight` and `keyboard-backlight` "and nothing else", which this read contradicts
-   (six nodes); that sentence needs correcting before a torch or an indicator LED is either designed in or ruled out.
+   carries the erratum now (six nodes, five of them on `platform/pmic-leds`, each with `blink` and **no `trigger`
+   file**), and it neither promises a flashlight nor rules one out.
 4. **the touchscreen's declared axis range** — not exported by 2.6.38 (§31.6).
 5. **whether `capacity=100` is the gauge or a frozen RPC answer** — §31.3's `kbatteryclntd` makes a stale 100
    entirely possible, and `power_now` already fails arithmetic (§31.10).
@@ -530,7 +598,17 @@ ssh root@$S 'cd /data/lucina/apps; tot=0; un=0
     n=$(/bin/grep -l "^file $f " /data/lucina/update/staged/*/update-record 2>/dev/null | /bin/wc -l)
     echo "$f $sz $n"; tot=$((tot + sz)); [ "$n" -eq 0 ] && un=$((un + sz))
   done; echo "TOTAL=$tot UNMANAGED=$un"'
+ssh root@$S 'grep -c "frames that drew" /data/lucina/logs/panel.log; grep "frames that drew" \
+  /data/lucina/logs/panel.log > /data/lucina/apptest/hist.txt; sha256sum /data/lucina/apptest/hist.txt'
+ssh root@$S 'cat /data/lucina/apptest/hist.txt' > /tmp/hist.txt && sha256sum /tmp/hist.txt    # the two digests must match
+ssh root@$S 'rm /data/lucina/apptest/hist.txt'
 ```
+
+The last line is §31.4's gate arithmetic, and it is the one read that cannot be done on the handset — busybox `awk`
+segfaults, so the 825,384 B extract (`36b58bc6…`, copied off with that digest matched at both ends, then deleted from
+`/data` again) is tallied on the host by a throwaway `rustc --edition 2024` program that pulls the shipped `panel.rs` in
+by `#[path]`. That last detail is not a convenience: a restated rank rule would let the tally and the suite disagree
+about what `p90` means, and the whole point of the number is that it is the reader's.
 
 The input masks come back as hex bitmasks printed most-significant-word-first; decoding them by eye is how a wrong
 table gets published. Convert them — `int(mask, 16)` over the joined words, then test bit `n` against
