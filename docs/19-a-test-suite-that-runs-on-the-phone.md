@@ -17,7 +17,8 @@ You cannot `assert!` your way to that from a host: the assertions have to happen
 `/proc`, `/data` and the settings directory.
 
 A suite is therefore a text file that says what must be true on the handset, and the runner — a static armv7 binary,
-966,176 B at `26f7ff1c…` in the build the handset is holding (§ 19.8) — executes it there and streams the report back:
+966,176 B at `26f7ff1c…` in the build the handset was given on 2026-12-09 and hashes back (§ 19.8) — executes it there and
+streams the report back:
 
 ```
 lucina-apptest run    <suite> [--case <name>] [--json] [--quiet]
@@ -291,11 +292,13 @@ lucina-apptest push --ssh <host> \
 
 The reason the guard is a script outside the tool, rather than a version check inside it, is the last block of § 19.8:
 the binary that would do the checking is the binary that is stale. Its probe is behavioural for the same reason —
-`run /nonexistent.suite --report <path>` must fail on the *missing file*, and a build that predates the flag fails on
-the option instead. Measured on 2026-12-11: that host cache directory was holding a build of 2026-12-08 22:36,
-908,072 B, while this tree builds 916,712 B `faae2162…`; the armv7 image came out at 966,176 B with the same full digest as
-the copy read back off the handset at § 19.8's 16:12 install (`26f7ff1c…`), and that image was probed by executing it here
-under `qemu-arm`, because it, not the host one, is what has to accept the command `push` composes.
+`run /nonexistent.suite --report <path>` must fail on the *missing file*, and a build that never learned the flag answers
+through `main.rs`'s catch-all instead (``unknown option for `run` ``), which is what the pre-flag parser did. Grepping a
+binary for the literal would prove the string was compiled in, not that the verb accepts it. Measured on 2026-12-11: that
+host cache directory was holding a build of 2026-12-08 22:36, 908,072 B, while this tree builds 916,712 B `faae2162…`; the
+armv7 image came out at 966,176 B with the same full digest as the copy read back off the handset at § 19.8's 16:12 install
+(`26f7ff1c…`), and that image was probed by executing it here under `qemu-arm`, because it, not the host one, is what has
+to accept the command `push` composes.
 
 Then: one push at a time, and redirect the run to a file rather than piping it through `tail`. A chained run behind a
 pipe buffered everything, hit its own timeout, and the report was lost while the handset kept injecting events into a
