@@ -16,8 +16,8 @@ a phone with 165 MB of RAM, no package manager, a rootfs rebuilt every boot and 
 You cannot `assert!` your way to that from a host: the assertions have to happen *there*, against `/dev/fb0`,
 `/proc`, `/data` and the settings directory.
 
-A suite is therefore a text file that says what must be true on the handset, and the runner — a 936 KB static armv7
-binary — executes it there and streams the report back:
+A suite is therefore a text file that says what must be true on the handset, and the runner — a static armv7 binary,
+966,176 B at `26f7ff1c…` in the build the handset is holding (§ 19.8) — executes it there and streams the report back:
 
 ```
 lucina-apptest run    <suite> [--case <name>] [--json] [--quiet]
@@ -272,6 +272,15 @@ capture, so a large file has to be asked a question rather than read into the su
 ```sh
 cargo test -p lucina-apptest            # 51 host tests (4 + 30 + 17), no handset needed
 
+scripts/apptest.sh push --ssh <host> \
+  --suite crates/lucina-apptest/suites/startim1-glass.suite
+```
+
+`scripts/apptest.sh` — in the port worktree, not committed here — builds the host and the armv7 image from the tree it
+is standing in, probes both (the armv7 one under `qemu-arm`, since it is a static musl binary), and only then execs the
+verb, adding `--binary <the armv7 build it just made>` unless the caller named one. The written-out form is what it wraps:
+
+```sh
 CARGO_TARGET_DIR=<target> cargo build --release -p lucina-apptest \
   --target armv7-unknown-linux-musleabihf
 
@@ -279,6 +288,14 @@ lucina-apptest push --ssh <host> \
   --suite crates/lucina-apptest/suites/startim1-glass.suite \
   --binary <armv7 build>                # copies the runner + the suite, verifies both digests, runs it there
 ```
+
+The reason the guard is a script outside the tool, rather than a version check inside it, is the last block of § 19.8:
+the binary that would do the checking is the binary that is stale. Its probe is behavioural for the same reason —
+`run /nonexistent.suite --report <path>` must fail on the *missing file*, and a build that predates the flag fails on
+the option instead. Measured on 2026-12-11: that host cache directory was holding a build of 2026-12-08 22:36,
+908,072 B, while this tree builds 916,712 B `faae2162…`; the armv7 image came out at 966,176 B with the same full digest as
+the copy read back off the handset at § 19.8's 16:12 install (`26f7ff1c…`), and that image was probed by executing it here
+under `qemu-arm`, because it, not the host one, is what has to accept the command `push` composes.
 
 Then: one push at a time, and redirect the run to a file rather than piping it through `tail`. A chained run behind a
 pipe buffered everything, hit its own timeout, and the report was lost while the handset kept injecting events into a
@@ -309,7 +326,14 @@ that pid and no other.
   stop a determined `run /bin/dd`, because the tool runs as root on a rooted handset; the honest description of that
   boundary is in § 19.2.
 * **`lucina-apptest` never installs anything.** It does not write `/data/lucina/apps` — that is `docs/13`'s updater's
-  job — and its own scratch is `/data/lucina/apptest`.
+  job — and its own scratch is `/data/lucina/apptest`. It is therefore also not a member of a signed release, and the
+  reason is its own nature rather than space: a program that executes whatever verb a text file names, as root, has no
+  business being one of the things that survives on the handset. What that costs is stated anyway, since `/data` is the
+  scarce thing here: the armv7 image is 966,176 B and `startim1-glass.suite` 40,051 B, so 983 KiB against the
+  `space /data free >= 8192` the suite asserts on its last line. `push --binary` carries it to the scratch directory for
+  the length of a run, and the suites' pins stay about the apps because of it: `startim1-glass.suite` reads
+  `/data/lucina/update/staged/42/update-record` for the panel and `staged/36` for `lucina-notify`, and no suite in the
+  directory says anything about the runner's own bytes — so a serial bump never has to re-pin the instrument.
 
 ## 19.8 What the later releases added here, and what they found in the tool
 
@@ -374,7 +398,7 @@ running, and with no report and no `rc` there was nothing to read back: the run 
 The surviving remote process is stopped the way § 19.6 gives — find it by its `/proc/*/exe` link and kill *that* pid and
 no other (17596; TERM was enough), never `pkill`, because this phone has one panel worth not touching (pid 2321, still
 the only one afterwards). A **stale host binary silently downgrades a documented recipe**, and the recipe still looks
-like it ran.
+like it ran. § 19.6 is the guard: build first, probe the flag, and only then let it compose a command.
 
 **A `push --case` that could not name the suite's own cases.** Two case names in `startim1-glass.suite` contain an
 apostrophe, and the filter check *refused* an apostrophe instead of escaping one, so the one-case recipe was unusable
