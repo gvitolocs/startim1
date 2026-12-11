@@ -1,4 +1,4 @@
-# 19 — A test suite that runs *on* the phone: `lucina-apptest`, sixteen verbs, and the numbers it refused to invent (2026-12-06, 13:30 → 2026-12-08, 23:53)
+# 19 — A test suite that runs *on* the phone: `lucina-apptest`, seventeen verbs, and the numbers it refused to invent (2026-12-06, 13:30 → 2026-12-08, 23:53)
 
 The owner's sentence, quoted as sent: **"also create and document a test suite for also furture app testing"**.
 Everything before this document verified a release by hand: an `ssh` with a `sha256sum`, a log in `/tmp`, a benchmark
@@ -26,7 +26,10 @@ lucina-apptest push   --ssh <host> --suite <file> [--binary <build>] [--case <na
 lucina-apptest explain
 ```
 
-Sixteen verbs, one line each, with `let` bindings at the top so a path is written once:
+That block is the tool's own interface. The second line is reached through `scripts/apptest.sh`, not typed: § 19.6 is
+what the script does and why, § 19.8 is the run that made it necessary.
+
+Seventeen verbs, one line each, with `let` bindings at the top so a path is written once:
 
 ```
 suite startim1-glass
@@ -45,11 +48,15 @@ case "a page key turns the page" timeout 60
 end
 ```
 
-`run exit out out-not log file write alive only dead touch env wait panel space skip fail` — and the parser refuses
-anything else *by name*, listing what it expected. Every step keeps the line number it came from, because a report
-that cannot point at the file is not a report. `tests/language.rs` (17 tests) walks the verb table in both directions:
-every listed verb parses, every parsing verb is listed, every `panel` metric appears in `explain`. That is what keeps
-`explain` from turning into a documentation lie.
+`run exit out out-not log file write alive only dead touch env wait panel space skip fail` — seventeen, counted off the
+table and not off a heading, and the parser refuses anything else *by name*, listing what it expected. Every step keeps
+the line number it came from, because a report that cannot point at the file is not a report. `tests/language.rs` (17
+tests) walks the verb table in both directions: every listed verb parses, every parsing verb is listed, every `panel`
+metric appears in `explain`. That is what keeps `explain` from turning into a documentation lie — although it cannot keep
+*this document* from one. Its H1 and the line above the example both said "sixteen", from this file's first commit
+(2026-12-06) until 2026-12-11, while the seventeen names in the sentence above were correct the whole time: a count
+written from memory, which no test reads. The table is guarded, prose is guarded by nobody — which is why the number now
+sits beside the names it counts.
 
 ## 19.2 Three refusals, enforced twice
 

@@ -280,9 +280,10 @@ two bundles in `incoming/`, and clearing that directory took them.
   serial 17/18/19 A/B where the tail moves and the mean does not; the discarded first run and the one-panel rule that
   came from it; serials 18 and 19 with the previews unchanged; the `previous/` rollback bug, open here and closed in serial 25; and what is
   still slow — 54 of 411 drag frames and 136 of 253 turn frames still miss 33.3 ms).
-* The suite that runs on the handset: `docs/19-a-test-suite-that-runs-on-the-phone.md` (`lucina-apptest`: sixteen
-  verbs, an interpreter shipped as a static armv7 binary, `push` verifying its own digests on the far side; a suite
-  can never name a flash write, `write` reaches settings only, a step is `execve` and not a shell; the report keeps
+* The suite that runs on the handset: `docs/19-a-test-suite-that-runs-on-the-phone.md` (`lucina-apptest`: seventeen
+  step verbs — the number `explain` prints, read off the same table the parser uses — an interpreter shipped as a
+  static armv7 binary, `push` verifying its own digests on the far side; a suite can never name a flash write, `write`
+  reaches settings only, a step is `execve` and not a shell; the report keeps
   going after a failure and carries the measurement in the line; `known-fail` prints `FIXED` when a parked bug dies).
   Two things it settled: **the panel's `frames` counter is loop ticks, not drawings** (`frames += 1` above the
   `rects.is_empty()` continue, `report()` below it), so every `fps` in `docs/14`–`docs/18` includes the ticks that
