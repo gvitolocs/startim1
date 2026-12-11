@@ -17,8 +17,8 @@ You cannot `assert!` your way to that from a host: the assertions have to happen
 `/proc`, `/data` and the settings directory.
 
 A suite is therefore a text file that says what must be true on the handset, and the runner — a static armv7 binary,
-966,176 B at `26f7ff1c…` in the build the handset was given on 2026-12-09 and hashes back (§ 19.8) — executes it there and
-streams the report back:
+966,176 B at `26f7ff1c…` in the build installed on the handset on 2026-12-09 and hashed there (§ 19.8) — executes it there
+and streams the report back:
 
 ```
 lucina-apptest run    <suite> [--case <name>] [--json] [--quiet]
@@ -196,7 +196,10 @@ Run on the handset against the release installed on it. The column below is **20
 every figure in it is a summary line the phone wrote into its own report file (`/data/lucina/apptest/<suite>.report`,
 with the exit code in the `.rc` beside it) rather than a number copied from the last edit; the first run of these files,
 2026-12-06 with serial 19 installed, was 8 cases / 26 steps, 11 / 52 in 392 s, 9 / 50 and 10 / 37 in 185 s, and the
-growth is the cases this project added since (§ 20.4, `docs/22`, `docs/25`, `docs/27`, `docs/28`, `docs/29`).
+growth is the cases this project added since (§ 20.4, `docs/22`, `docs/25`, `docs/27`, `docs/28`, `docs/29`). The eight
+files themselves live with the tool, in `crates/lucina-apptest/suites/` in the port worktree and not in this checkout, so
+their case and step counts are quoted from there — a reader of this repository can ask the handset for the same numbers by
+running one, but cannot open the files here.
 
 | suite | result | what it guards |
 |---|---|---|
@@ -278,8 +281,10 @@ scripts/apptest.sh push --ssh <host> \
 ```
 
 `scripts/apptest.sh` — in the port worktree, not committed here — builds the host and the armv7 image from the tree it
-is standing in, probes both (the armv7 one under `qemu-arm`, since it is a static musl binary), and only then execs the
-verb, adding `--binary <the armv7 build it just made>` unless the caller named one. The written-out form is what it wraps:
+is standing in, probes the host one, and only then execs the verb, adding `--binary <the armv7 build it just made>` unless
+the caller named one. For `push` it probes the armv7 image too, by executing it here under `qemu-arm` (a static musl
+binary, so no sysroot is needed); that probe is skipped if the host has no `qemu-arm`, and the script says so out loud
+rather than staying quiet about it. The written-out form is what it wraps:
 
 ```sh
 CARGO_TARGET_DIR=<target> cargo build --release -p lucina-apptest \
@@ -291,14 +296,28 @@ lucina-apptest push --ssh <host> \
 ```
 
 The reason the guard is a script outside the tool, rather than a version check inside it, is the last block of § 19.8:
-the binary that would do the checking is the binary that is stale. Its probe is behavioural for the same reason —
-`run /nonexistent.suite --report <path>` must fail on the *missing file*, and a build that never learned the flag answers
-through `main.rs`'s catch-all instead (``unknown option for `run` ``), which is what the pre-flag parser did. Grepping a
-binary for the literal would prove the string was compiled in, not that the verb accepts it. Measured on 2026-12-11: that
-host cache directory was holding a build of 2026-12-08 22:36, 908,072 B, while this tree builds 916,712 B `faae2162…`; the
-armv7 image came out at 966,176 B with the same full digest as the copy read back off the handset at § 19.8's 16:12 install
-(`26f7ff1c…`), and that image was probed by executing it here under `qemu-arm`, because it, not the host one, is what has
-to accept the command `push` composes.
+the binary that would do the checking is the binary that is stale. Its probe is behavioural: `run /nonexistent.suite
+--report <path>` must fail on the *missing file*, whereas a build that never learned the flag answers through `main.rs`'s
+catch-all instead (``unknown option for `run` ``). Grepping a binary for the literal would prove the string was compiled
+in, not that the verb accepts it. Note what the probe reads: `run`'s parser, while § 19.8's failure was `push` composing
+a command without the flag. Those are the same fact because they arrived in the same commit — `4ff46e342` in the tool's own
+tree, 2026-12-08 17:51:06, which added the option to the parser and the `--report` suffix to the composed command together
+— so no build exists in which one has it and the other does not, and the parser answers for the composition.
+
+What makes a stale binary reachable at all is the build directory, and the queue said so on the run that first used this
+script: the host target directory is shared between the worktrees, so it holds whichever tree built last, and its name
+does not say which.
+
+```
+bq: /home/nez/.cache/cargo-target/startim1-host was last built from
+    /home/nez/Projects/.worktrees/LucinaOS/startim1-port: touched 1908 source files of
+    /home/nez/Projects/.worktrees/LucinaOS/startim1-land so cargo rebuilds them from here
+```
+
+On 2026-12-11 that directory was holding a 908,072 B build of 2026-12-08 22:36, while this tree builds 916,712 B
+`faae2162…`. The armv7 image came out at 966,176 B with the same full digest as the copy read back off the handset at
+§ 19.8's 16:12 install (`26f7ff1c…`) — the build is reproducible, which is how a digest taken on a host file can be
+evidence about a handset one.
 
 Then: one push at a time, and redirect the run to a file rather than piping it through `tail`. A chained run behind a
 pipe buffered everything, hit its own timeout, and the report was lost while the handset kept injecting events into a
@@ -333,10 +352,10 @@ that pid and no other.
   reason is its own nature rather than space: a program that executes whatever verb a text file names, as root, has no
   business being one of the things that survives on the handset. What that costs is stated anyway, since `/data` is the
   scarce thing here: the armv7 image is 966,176 B and `startim1-glass.suite` 40,051 B, so 983 KiB against the
-  `space /data free >= 8192` the suite asserts on its last line. `push --binary` carries it to the scratch directory for
-  the length of a run, and the suites' pins stay about the apps because of it: `startim1-glass.suite` reads
-  `/data/lucina/update/staged/42/update-record` for the panel and `staged/36` for `lucina-notify`, and no suite in the
-  directory says anything about the runner's own bytes — so a serial bump never has to re-pin the instrument.
+  `space /data free >= 8192` the suite asks in its last case. `push --binary` puts it in the scratch directory, where it
+  stays until a later push replaces it — and the suites' pins stay about the apps because of it: `startim1-glass.suite`
+  reads `/data/lucina/update/staged/42/update-record` for the panel and `staged/36` for `lucina-notify`, and no suite in
+  the directory says anything about the runner's own bytes — so a serial bump never has to re-pin the instrument.
 
 ## 19.8 What the later releases added here, and what they found in the tool
 

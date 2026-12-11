@@ -114,8 +114,9 @@ renders byte-identical to serials 14–17 — no pixel moved, only what it costs
 
 **As of 2026-12-06 14:20 there is a test suite, and it runs on the handset rather than on the build host.**
 `lucina-apptest` is a sixteen-verb suite language, an interpreter that ships as a static armv7 binary (966,176 B at
-`26f7ff1c…`, `docs/19` § 19.8), and eight suite files in the tree (`startim1-boot`, `startim1-glass`, `startim1-appupdate`,
-`startim1-net`, `startim1-radio`, `startim1-timesync`, `startim1-tailnet`, `TEMPLATE`). A suite cannot name a flash
+`26f7ff1c…`, the image installed on the handset on 2026-12-09: `docs/19` § 19.8), and eight suite files in the tree
+(`startim1-boot`, `startim1-glass`, `startim1-appupdate`, `startim1-net`, `startim1-radio`, `startim1-timesync`,
+`startim1-tailnet`, `TEMPLATE`). A suite cannot name a flash
 write, `write` reaches settings only, a step is `execve` and never a shell, and every copy is hashed on the far side
 before it is renamed. The report carries its measurements — one line per step, an absolute per-case deadline, a step
 that fails never stopping the case, `known-fail` as a parking lot that prints `FIXED` the day the bug stops existing.

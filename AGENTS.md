@@ -163,8 +163,9 @@ worktree, not committed here). On 2026-12-09 a host binary older than the report
 command line, so the handset ran `run <suite>` with no `--report` on it: 17 of 23 cases streamed, nothing was written on
 the phone, and the transcript beside the run kept the mtime of a seven-hour-old red run — a run with no record is
 indistinguishable from a run in progress (`docs/19` § 19.8). The script builds the host and armv7 images from the tree it
-stands in, probes each image by *handing it the flag and reading what it says* (the armv7 one under `qemu-arm`), and only
-then runs the verb. A check inside the tool cannot replace that, because the stale binary is the one doing the checking.
+stands in, probes the host image by *handing it the flag and reading what it says* — and the armv7 one too, under
+`qemu-arm`, whenever it is installing one — then runs the verb. A check inside the tool cannot replace that, because the
+stale binary is the one doing the checking.
 
 Inject a touch, and read it back from the receiving end (`docs/12` § 12.5 — an `Ok` write proves nothing). Built from
 `crates/lucina-app/src/bin/lucina-sendkeys.rs` for armv7, copied in the same way as any file (`ssh root@… 'cat >
