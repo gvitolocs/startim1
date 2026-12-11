@@ -56,7 +56,10 @@ metric appears in `explain`. That is what keeps `explain` from turning into a do
 *this document* from one. Its H1 and the line above the example both said "sixteen", from this file's first commit
 (2026-12-06) until 2026-12-11, while the seventeen names in the sentence above were correct the whole time: a count
 written from memory, which no test reads. The table is guarded, prose is guarded by nobody — which is why the number now
-sits beside the names it counts.
+sits beside the names it counts. The commit that made it say so (`538e363`) then announced it had corrected *four* such
+places, and there were five: this file's H1 and its § 19.1, the README's prose summary, the README's `docs/19` row in
+the Layout table, and the AGENTS.md index entry. Same defect one layer up, three minutes later, caught by `git grep`
+rather than by a reader — which is the only kind of guard prose can have.
 
 ## 19.2 Three refusals, enforced twice
 
